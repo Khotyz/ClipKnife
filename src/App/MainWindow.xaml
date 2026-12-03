@@ -100,6 +100,7 @@
             <RadioButton x:Name="LangEn" GroupName="Lang" Content="English"/>
             <RadioButton x:Name="LangPt" GroupName="Lang" Content="PT-BR"/>
           </WrapPanel>
+          <TextBlock Text="{DynamicResource ai_note}" FontSize="10" Opacity="0.45" Margin="0,8,0,0"/>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="NavPanel"><RadioButton x:Name="NavCaptions" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_captions}"/><RadioButton x:Name="NavCompress" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_compress}"/><RadioButton x:Name="NavVertical" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_vertical}"/><RadioButton x:Name="NavTrim" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_trim}"/><RadioButton x:Name="NavGif" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_gif}"/><RadioButton x:Name="NavAudio" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_audio}"/><RadioButton x:Name="NavConvert" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_convert}"/><RadioButton x:Name="NavAdjust" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_adjust}"/><RadioButton x:Name="NavMerge" GroupName="Nav" Style="{StaticResource Nav}" Content="{DynamicResource nav_merge}"/></StackPanel></ScrollViewer>
       </DockPanel>

@@ -18,7 +18,7 @@ namespace ClipKnife.Core
 
         public static Version ParseVersion(string tag)
         {
-            var m = Regex.Match(tag ?? "", @"^v?(\d+)\.(\d+)(?:\.(\d+))?$");
+            var m = Regex.Match(tag ?? "", @"^(?:v\.?)?(\d+)\.(\d+)(?:\.(\d+))?$");
             if (!m.Success) return null;
             return new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0);
         }

@@ -27,7 +27,8 @@ Platform limits change from time to time; you can always type a custom size.
 
 ## Use
 
-Download `ClipKnife.exe` from the [latest release](https://github.com/Khotyz/ClipKnife/releases/latest) and run it. No installer.
+From the [latest release](https://github.com/Khotyz/ClipKnife/releases/latest), either run the portable `ClipKnife.exe` or install with `ClipKnife-Setup.exe`.
+If something is missing (.NET Framework 4.8 in the installer; FFmpeg or the AMD driver in the app), you are asked whether to get it now.
 FFmpeg and settings are stored next to the executable when that folder is writable,
 otherwise in `%LOCALAPPDATA%\ClipKnife`.
 The executable is not code-signed, so Windows SmartScreen may warn on first run.
@@ -90,3 +91,5 @@ assets     Logo
 ## License
 
 ClipKnife is released under the [GNU General Public License v3.0](LICENSE). See [THIRD-PARTY.md](THIRD-PARTY.md) about FFmpeg.
+
+<p align="right"><sub>↳ Made with the help of AI</sub></p>

@@ -12,7 +12,11 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch SHA-256 repositories, so clone with git directly.
+      - name: Get the source
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: git clone --depth 1 --branch "$TAG" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
       - run: sudo apt-get update && sudo apt-get install -y mono-devel ffmpeg
       - run: sh tests/run.sh
 
@@ -23,12 +27,16 @@ jobs:
       TAG: ${{ github.event.release.tag_name }}
       REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Get the source
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch $env:TAG "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" .
+          if ($LASTEXITCODE -ne 0) { throw "git clone failed" }
 
       - name: Stamp version and repository
         shell: pwsh
         run: |
-          if ($env:TAG -notmatch '^v?(\d+\.\d+\.\d+)$') { throw "Release tag must look like v1.2.3" }
+          if ($env:TAG -notmatch '^(?:v\.?)?(\d+\.\d+\.\d+)$') { throw "Release tag must look like v1.2.3" }
           $version = $Matches[1]
           @"
           namespace ClipKnife.Core
@@ -60,3 +68,17 @@ jobs:
         run: |
           gh release upload $env:TAG dist/ClipKnife-portable.zip dist/ClipKnife.exe --clobber
           gh release upload $env:TAG dist/ClipKnife.exe.sha256 --clobber
+
+      # Runs after the portable files are attached, so an installer problem never blocks them.
+      - name: Build and attach the installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw "Inno Setup compiler not found" }
+          $version = $env:TAG -replace '^v\.?', ''
+          & $iscc.FullName "/DAppVersion=$version" installer\ClipKnife.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+          gh release upload $env:TAG dist/ClipKnife-Setup.exe --clobber

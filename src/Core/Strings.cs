@@ -105,7 +105,7 @@ namespace ClipKnife.Core
             { "st_ff_ok", new[] { "FFmpeg ready", "FFmpeg pronto" } },
             { "st_ff_missing", new[] { "FFmpeg not installed", "FFmpeg não instalado" } },
             { "ff_get", new[] { "Download FFmpeg", "Baixar o FFmpeg" } },
-            { "ff_ask", new[] { "FFmpeg was not found. Download it now (about 180 MB)?\n\nIt is the free LGPL build from github.com/BtbN/FFmpeg-Builds.", "O FFmpeg não foi encontrado. Baixar agora (cerca de 180 MB)?\n\nÉ a versão gratuita LGPL de github.com/BtbN/FFmpeg-Builds." } },
+            { "ff_ask", new[] { "Missing: FFmpeg (the video engine ClipKnife needs).\n\nDownload it now (about 180 MB)? It is the free LGPL build from github.com/BtbN/FFmpeg-Builds.", "Está faltando: FFmpeg (o motor de vídeo que o ClipKnife precisa).\n\nDeseja baixar agora (cerca de 180 MB)? É a versão gratuita LGPL de github.com/BtbN/FFmpeg-Builds." } },
             { "ff_done", new[] { "FFmpeg installed.", "FFmpeg instalado." } },
             { "gpu_checking", new[] { "Checking AMD encoders…", "Verificando encoders AMD…" } },
             { "gpu_ok", new[] { "AMD encoders: {0}", "Encoders AMD: {0}" } },
@@ -129,6 +129,8 @@ namespace ClipKnife.Core
             { "err_ffmpeg", new[] { "FFmpeg could not process the file.", "O FFmpeg não conseguiu processar o arquivo." } },
             { "err_download", new[] { "FFmpeg download failed.", "Falha ao baixar o FFmpeg." } },
             { "err_generic", new[] { "Something went wrong.", "Algo deu errado." } },
+            { "drv_ask", new[] { "Missing: a working AMD video encoder (it comes with the AMD graphics driver).\n\nOpen the AMD driver download page now?", "Está faltando: um encoder de vídeo AMD funcionando (ele vem no driver da placa AMD).\n\nDeseja abrir a página para baixar o driver agora?" } },
+            { "ai_note", new[] { "↳ made with the help of AI", "↳ feito com a ajuda de IA" } },
         };
 
         public static IEnumerable<string> Keys { get { return table.Keys; } }

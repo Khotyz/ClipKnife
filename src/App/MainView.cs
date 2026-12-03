@@ -65,7 +65,9 @@ namespace ClipKnife.App
             {
                 RefreshFFmpeg();
                 CheckForUpdate();
-                if (args.Length > 0) Load(args[0]);
+                // Offer to fetch what is missing before the user runs into it.
+                if (!ff.Found) DownloadFFmpeg();
+                if (args.Length > 0 && ff.Found) Load(args[0]);
             };
         }
 
@@ -268,8 +270,20 @@ namespace ClipKnife.App
                     E<RadioButton>("CmAv1").Visibility = gpu[Codec.Av1] ? Visibility.Visible : Visibility.Collapsed;
                     if (!gpu[Codec.Av1] && On("CmAv1")) E<RadioButton>("CmHevc").IsChecked = true;
                     ShowFFmpegState();
+                    OfferDriver();
                 });
             });
+        }
+
+        const string DriverPage = "https://www.amd.com/en/support/download/drivers.html";
+
+        /// <summary>Asked only until the user declines once.</summary>
+        void OfferDriver()
+        {
+            if (gpu[Codec.H264] || gpu[Codec.Hevc] || gpu[Codec.Av1] || running != null) return;
+            if (settings.Get("driver_prompt", "1") != "1") return;
+            if (Ask(T_("drv_ask"))) Process.Start(DriverPage);
+            else { settings.Set("driver_prompt", "0"); settings.Save(); }
         }
 
         bool EnsureFFmpeg()
