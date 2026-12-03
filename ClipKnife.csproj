@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">AnyCPU</Platform>
+    <ProjectGuid>{7C1E5B2A-4D3F-4E8A-9B61-2F0A8C5D9E14}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>ClipKnife</RootNamespace>
+    <AssemblyName>ClipKnife</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <ApplicationIcon>assets\logo.ico</ApplicationIcon>
+    <LangVersion>5</LangVersion>
+    <Prefer32Bit>false</Prefer32Bit>
+    <CodePage>65001</CodePage>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="src\Core\*.cs" />
+    <Compile Include="src\App\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="src\Web\index.html">
+      <LogicalName>index.html</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="src\Web\studio.css">
+      <LogicalName>studio.css</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="src\Web\studio.js">
+      <LogicalName>studio.js</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="src\Web\presets.js">
+      <LogicalName>presets.js</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="src\App\MainWindow.xaml">
+      <LogicalName>MainWindow.xaml</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="assets\logo.png">
+      <LogicalName>logo.png</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
