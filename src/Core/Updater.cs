@@ -9,12 +9,12 @@ using System.Web.Script.Serialization;
 
 namespace ClipKnife.Core
 {
-    public class Release { public Version Version; public string Tag, ExeUrl, HashUrl, PageUrl; }
+    public class Release { public Version Version; public string Tag, ExeUrl, Sha256, PageUrl; }
 
     /// <summary>Self-update from the latest published GitHub release.</summary>
     public static class Updater
     {
-        public const string Asset = "ClipKnife.exe";
+        public const string Asset = "ClipKnife-Portable.exe";
 
         public static Version ParseVersion(string tag)
         {
@@ -23,7 +23,10 @@ namespace ClipKnife.Core
             return new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0);
         }
 
-        /// <summary>Returns the release if it is newer than the current version and has both assets.</summary>
+        /// <summary>
+        /// Returns the release if it is newer than the current version and has the portable executable.
+        /// The checksum is the "digest" GitHub publishes for every release asset.
+        /// </summary>
         public static Release Parse(string json, string current)
         {
             var root = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
@@ -36,10 +39,13 @@ namespace ClipKnife.Core
             {
                 string name = a["name"] as string, url = a["browser_download_url"] as string;
                 if (url == null || !url.StartsWith("https://")) continue;
-                if (name == Asset) r.ExeUrl = url;
-                if (name == Asset + ".sha256") r.HashUrl = url;
+                if (name != Asset || !a.ContainsKey("digest")) continue;
+                var digest = Regex.Match(a["digest"] as string ?? "", "^sha256:([0-9a-fA-F]{64})$");
+                if (!digest.Success) continue;
+                r.ExeUrl = url;
+                r.Sha256 = digest.Groups[1].Value;
             }
-            return r.ExeUrl != null && r.HashUrl != null ? r : null;
+            return r.ExeUrl != null ? r : null;
         }
 
         static WebClient Client()
@@ -68,9 +74,7 @@ namespace ClipKnife.Core
             {
                 ctx.Progress(0, "st_updating");
                 using (var wc = Client()) wc.DownloadFile(r.ExeUrl, fresh);
-                string expected;
-                using (var wc = Client()) expected = wc.DownloadString(r.HashUrl).Trim().Split(' ', '\t', '\r', '\n')[0];
-                if (!string.Equals(expected, FFmpegSetup.Sha256(fresh), StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(r.Sha256, FFmpegSetup.Sha256(fresh), StringComparison.OrdinalIgnoreCase))
                     throw new UserError("err_update", "SHA-256 mismatch");
                 ctx.ThrowIfCancelled();
                 Swap(exePath, fresh, old);

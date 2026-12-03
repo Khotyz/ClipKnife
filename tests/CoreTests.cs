@@ -79,7 +79,8 @@ static class CoreTests
         string pkg, sha;
         Check("package choice", FFmpegSetup.PickPackage("aa  ffmpeg-master-latest-win64-lgpl.zip\nbb  ffmpeg-n8.1-latest-win64-lgpl-8.1.zip\ncc  ffmpeg-n9.1-latest-win64-lgpl-9.1.zip\ndd  ffmpeg-n9.1-latest-win64-gpl-9.1.zip\n", out pkg, out sha) && sha == "cc");
 
-        string rel = "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://x\",\"assets\":[{\"name\":\"ClipKnife.exe\",\"browser_download_url\":\"https://x/e\"},{\"name\":\"ClipKnife.exe.sha256\",\"browser_download_url\":\"https://x/h\"}]}";
+        string rel = "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://x\",\"assets\":[{\"name\":\"ClipKnife-Portable.exe\",\"browser_download_url\":\"https://x/e\",\"digest\":\"sha256:" + new string('a', 64) + "\"}]}";
+        Check("update needs digest", Updater.Parse(rel.Replace("sha256:", "md5:"), "1.1.9") == null);
         Check("tag formats", Updater.ParseVersion("v.1.0.0") != null && Updater.ParseVersion("v1.0.0") != null && Updater.ParseVersion("1.0") != null && Updater.ParseVersion(".1.0") == null);
         Check("update newer", Updater.Parse(rel, "1.1.9") != null);
         Check("update same or older", Updater.Parse(rel, "1.2.0") == null && Updater.Parse(rel, "2.0.0") == null);

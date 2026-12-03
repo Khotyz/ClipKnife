@@ -53,23 +53,16 @@ jobs:
         shell: cmd
         run: call build.bat
 
-      - name: Package
-        shell: pwsh
-        run: |
-          $hash = (Get-FileHash dist/ClipKnife.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  ClipKnife.exe" | Set-Content dist/ClipKnife.exe.sha256 -Encoding ascii
-          Compress-Archive -Path dist/ClipKnife.exe, LICENSE, THIRD-PARTY.md, README.md -DestinationPath dist/ClipKnife-portable.zip
-
-      - name: Attach to the release
+      # Only two files are published: the portable executable and the installer.
+      - name: Attach the portable app
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        # The checksum goes last: the in-app updater ignores a release until both files exist.
         run: |
-          gh release upload $env:TAG dist/ClipKnife-portable.zip dist/ClipKnife.exe --clobber
-          gh release upload $env:TAG dist/ClipKnife.exe.sha256 --clobber
+          Copy-Item dist/ClipKnife.exe dist/ClipKnife-Portable.exe
+          gh release upload $env:TAG dist/ClipKnife-Portable.exe --clobber
 
-      # Runs after the portable files are attached, so an installer problem never blocks them.
+      # Runs after the portable app is attached, so an installer problem never blocks it.
       - name: Build and attach the installer
         shell: pwsh
         env:

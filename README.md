@@ -27,7 +27,7 @@ Platform limits change from time to time; you can always type a custom size.
 
 ## Use
 
-From the [latest release](https://github.com/Khotyz/ClipKnife/releases/latest), either run the portable `ClipKnife.exe` or install with `ClipKnife-Setup.exe`.
+From the [latest release](https://github.com/Khotyz/ClipKnife/releases/latest), either run `ClipKnife-Portable.exe` or install with `ClipKnife-Setup.exe`.
 If something is missing (.NET Framework 4.8 in the installer; FFmpeg or the AMD driver in the app), you are asked whether to get it now.
 FFmpeg and settings are stored next to the executable when that folder is writable,
 otherwise in `%LOCALAPPDATA%\ClipKnife`.
@@ -60,11 +60,11 @@ The result is `dist\ClipKnife.exe`.
 
 1. Merge your changes into `main`.
 2. Create a release with a tag such as `v1.0.0` and publish it.
-3. The `Release` workflow tests, builds and attaches `ClipKnife.exe`, its SHA-256 and a portable zip.
+3. The `Release` workflow tests, builds and attaches `ClipKnife-Portable.exe` and `ClipKnife-Setup.exe`.
 
 Release builds know their repository and version. On start they check the latest release and, if it
-is newer, show an **Update** button. The download is verified against the SHA-256 file before the
-executable is replaced. The repository must be **public**. Local builds report version 0.0.0, so they offer any published release.
+is newer, show an **Update** button. The download is verified against the SHA-256 digest published by GitHub before the
+executable is replaced. The repository must be **public**. Local builds use the version written in `src/Core/BuildInfo.cs`; releases take it from the tag.
 To turn checks off, add `auto_update=0` to `ClipKnife.ini`.
 
 ## Tests
