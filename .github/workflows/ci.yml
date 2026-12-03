@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y mono-devel ffmpeg
+      - run: sh tests/run.sh
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: call build.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipKnife
+          path: dist/ClipKnife.exe

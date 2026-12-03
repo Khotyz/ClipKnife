@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipKnife Studio</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmYjEzZCIvPjxzdG9wIG9mZnNldD0iLjUiIHN0b3AtY29sb3I9IiNmZjVhNGYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNjMjI0OWMiLz48L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJhIj48cGF0aCBkPSJNMCAwSDUxMlYxNTBMMCAzNTZaIi8+PC9jbGlwUGF0aD4KICAgIDxjbGlwUGF0aCBpZD0iYiI+PHBhdGggZD0iTTAgMzkwTDUxMiAxODRWNTEySDBaIi8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iNDgwIiBoZWlnaHQ9IjQ4MCIgcng9IjEyOCIgZmlsbD0idXJsKCNnKSIvPgogIDxnIGZpbGw9IiNmZmYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0MCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMiAtOCkiPjxnIGNsaXAtcGF0aD0idXJsKCNhKSI+PHBhdGggZD0iTTE3OCAxMzZMMzg0IDI1NkwxNzggMzc2WiIvPjwvZz48L2c+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtOCA2KSI+PGcgY2xpcC1wYXRoPSJ1cmwoI2IpIj48cGF0aCBkPSJNMTc4IDEzNkwzODQgMjU2TDE3OCAzNzZaIi8+PC9nPjwvZz4KICA8L2c+Cjwvc3ZnPgo=">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmYjEzZCIvPjxzdG9wIG9mZnNldD0iLjUiIHN0b3AtY29sb3I9IiNmZjVhNGYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNjMjI0OWMiLz48L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJhIj48cGF0aCBkPSJNMCAwSDUxMlYxNTBMMCAzNTZaIi8+PC9jbGlwUGF0aD4KICAgIDxjbGlwUGF0aCBpZD0iYiI+PHBhdGggZD0iTTAgMzkwTDUxMiAxODRWNTEySDBaIi8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iNDgwIiBoZWlnaHQ9IjQ4MCIgcng9IjEyOCIgZmlsbD0idXJsKCNnKSIvPgogIDxnIGZpbGw9IiNmZmYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0MCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMiAtOCkiPjxnIGNsaXAtcGF0aD0idXJsKCNhKSI+PHBhdGggZD0iTTE3OCAxMzZMMzg0IDI1NkwxNzggMzc2WiIvPjwvZz48L2c+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtOCA2KSI+PGcgY2xpcC1wYXRoPSJ1cmwoI2IpIj48cGF0aCBkPSJNMTc4IDEzNkwzODQgMjU2TDE3OCAzNzZaIi8+PC9nPjwvZz4KICA8L2c+Cjwvc3ZnPgo=" alt=""><b>ClipKnife <span>Studio</span></b><em id="name"></em></header>
+<main>
+  <section id="stage">
+    <div id="view"><canvas id="canvas"></canvas></div>
+    <video id="video" playsinline preload="auto"></video>
+    <div id="timeline"><div id="trimbar"></div><input id="seek" type="range" min="0" max="1" step="0.001" value="0"></div>
+    <div class="row">
+      <button id="play">▶</button><span id="clock"></span>
+      <button id="setStart" data-t="setStart"></button><button id="setEnd" data-t="setEnd"></button>
+    </div>
+    <div class="row">
+      <label><span data-t="start"></span><input id="start" type="number" step="0.1" min="0"></label>
+      <label><span data-t="end"></span><input id="end" type="number" step="0.1" min="0"></label>
+      <button id="resetTrim" data-t="reset"></button>
+    </div>
+  </section>
+
+  <section id="captions">
+    <div class="row" id="toolbar">
+      <button id="add" class="primary" data-t="add"></button>
+      <label class="button"><span data-t="import"></span><input id="file" type="file" accept=".srt,.vtt" hidden></label><button id="addTitle" data-t="addTitle"></button>
+      <button id="saveSrt" data-t="saveSrt"></button>
+    </div>
+    <div class="row"><label><span data-t="shift"></span><input id="shift" type="number" step="0.1" value="0"></label><button id="applyShift" data-t="apply"></button></div>
+    <p class="hint" data-t="hint"></p>
+    <div id="list"></div>
+  </section>
+
+  <section id="side">
+    <h3 data-t="preset"></h3>
+    <div id="presets"></div>
+    <h3 data-t="text"></h3>
+    <label><span data-t="size"></span><input data-s="scale" type="range" min="0.5" max="1.8" step="0.05"></label>
+    <label><span data-t="height"></span><input data-s="posY" type="range" min="0.05" max="0.95" step="0.01"></label>
+    <label><span data-t="words"></span><input data-s="words" type="number" min="0" max="12"></label>
+    <label class="check"><input data-s="custom" type="checkbox"><span data-t="custom"></span></label>
+    <div class="row"><label><span data-t="color"></span><input data-s="color" type="color"></label><label><span data-t="accent"></span><input data-s="accent" type="color"></label></div>
+
+    <h3 data-t="frame"></h3>
+    <label><span data-t="format"></span><select data-s="format">
+      <option value="9:16">9:16 · Shorts / Reels / TikTok</option><option value="4:5">4:5 · Feed</option>
+      <option value="1:1">1:1</option><option value="16:9">16:9</option><option value="original" data-t="original"></option></select></label>
+    <label><span data-t="fit"></span><select data-s="fit"><option value="blur" data-t="fitBlur"></option><option value="black" data-t="fitBlack"></option><option value="fill" data-t="fitFill"></option></select></label>
+    <label><span>Zoom</span><input data-s="zoom" type="range" min="1" max="3" step="0.01"></label>
+    <label><span data-t="panX"></span><input data-s="panX" type="range" min="-1" max="1" step="0.005"></label>
+    <label><span data-t="panY"></span><input data-s="panY" type="range" min="-1" max="1" step="0.005"></label>
+    <label><span>Blur</span><input data-s="blur" type="range" min="0" max="60" step="1"></label>
+    <details><summary data-t="crop"></summary>
+      <label><span data-t="left"></span><input data-s="cropL" type="range" min="0" max="45" step="0.5"></label>
+      <label><span data-t="right"></span><input data-s="cropR" type="range" min="0" max="45" step="0.5"></label>
+      <label><span data-t="top"></span><input data-s="cropT" type="range" min="0" max="45" step="0.5"></label>
+      <label><span data-t="bottom"></span><input data-s="cropB" type="range" min="0" max="45" step="0.5"></label>
+    </details>
+
+    <h3 data-t="export"></h3>
+    <label><span>Codec</span><select data-s="codec"><option value="h264">H.264 (AMD)</option><option value="hevc">HEVC (AMD)</option></select></label>
+    <label><span data-t="quality"></span><select data-s="qp"><option value="20" data-t="high"></option><option value="24" data-t="mid"></option><option value="29" data-t="low"></option></select></label>
+    <button id="export" class="primary" data-t="exportBtn"></button>
+    <button id="cancel" data-t="cancel" hidden></button>
+    <button id="reveal" data-t="reveal" hidden></button>
+    <progress id="progress" max="100" value="0"></progress>
+    <p id="status" class="hint"></p>
+  </section>
+</main>
+<script src="presets.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>
