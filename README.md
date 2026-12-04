@@ -59,11 +59,11 @@ The result is `dist\ClipKnife.exe`.
 ## Releases and auto-update
 
 1. Merge your changes into `main`.
-2. Create a release with a tag such as `v1.0.0` and publish it.
+2. Create a release with a tag such as `1.0.0` and publish it.
 3. The `Release` workflow tests, builds and attaches `ClipKnife-Portable.exe` and `ClipKnife-Setup.exe`.
 
 Release builds know their repository and version. On start they check the latest release and, if it
-is newer, show an **Update** button. The download is verified against the SHA-256 digest published by GitHub before the
+is newer, ask whether to install it. Nothing is downloaded without your consent; if you say no, an **Update** button stays in the sidebar. The download is verified against the SHA-256 digest published by GitHub before the
 executable is replaced. The repository must be **public**. Local builds use the version written in `src/Core/BuildInfo.cs`; releases take it from the tag.
 To turn checks off, add `auto_update=0` to `ClipKnife.ini`.
 

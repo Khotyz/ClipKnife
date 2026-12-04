@@ -37,6 +37,7 @@ namespace ClipKnife.App
         string lastOutput;
         StudioServer studio;
         Release update;
+        bool asking;
 
         public MainView(string[] args)
         {
@@ -203,7 +204,7 @@ namespace ClipKnife.App
             foreach (var k in Strings.Keys) Window.Resources[k] = Strings.Get(k);
             E<TextBlock>("Heading").Text = T_("nav_" + tool.ToLowerInvariant());
             E<TextBlock>("VersionLabel").Text = "ClipKnife " + BuildInfo.Version;
-            if (update != null) E<Button>("UpdateButton").Content = T_("upd_button", update.Tag);
+            if (update != null) E<Button>("UpdateButton").Content = T_("upd_button", update.Version);
             ShowInfo();
             Estimate();
             ShowFFmpegState();
@@ -586,18 +587,41 @@ namespace ClipKnife.App
                     {
                         update = found;
                         var b = E<Button>("UpdateButton");
-                        b.Content = T_("upd_button", found.Tag);
+                        b.Content = T_("upd_button", found.Version);
                         b.Visibility = Visibility.Visible;
+                        OfferUpdate();
                     });
                 }
                 catch (Exception) { }
             });
         }
 
+        /// <summary>
+        /// Asks for consent as soon as a new version is found, waiting while the app is busy.
+        /// A declined version is not offered again; the sidebar button stays available.
+        /// </summary>
+        void OfferUpdate()
+        {
+            if (settings.Get("skipped_update", "") == update.Version.ToString()) return;
+            if (running != null || asking || (studio != null && studio.Exporting))
+            {
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                timer.Tick += (s, e) => { timer.Stop(); OfferUpdate(); };
+                timer.Start();
+                return;
+            }
+            ApplyUpdate();
+        }
+
         void ApplyUpdate()
         {
             if (running != null || update == null || (studio != null && studio.Exporting)) return;
-            if (!Ask(T_("upd_ask", update.Tag))) return;
+            if (!Ask(T_("upd_ask", update.Version, BuildInfo.Version)))
+            {
+                settings.Set("skipped_update", update.Version.ToString());
+                settings.Save();
+                return;
+            }
             if (!FFmpegSetup.Writable(appDir)) { Process.Start(update.PageUrl); return; }
             string exe = ExePath;
             RunInBackground(ctx => Updater.Apply(update, exe, ctx), () =>
@@ -746,7 +770,10 @@ namespace ClipKnife.App
 
         bool Ask(string text)
         {
-            return MessageBox.Show(Window, text, "ClipKnife", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            bool before = asking;
+            asking = true;
+            try { return MessageBox.Show(Window, text, "ClipKnife", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes; }
+            finally { asking = before; }
         }
     }
 }

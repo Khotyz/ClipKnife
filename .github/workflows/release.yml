@@ -1,4 +1,4 @@
-# Publish a release on GitHub with a tag like v1.2.3 and this workflow builds the app and attaches it.
+# Publish a release on GitHub with a tag like 1.2.3 and this workflow builds the app and attaches it.
 name: Release
 
 on:
@@ -36,7 +36,7 @@ jobs:
       - name: Stamp version and repository
         shell: pwsh
         run: |
-          if ($env:TAG -notmatch '^(?:v\.?)?(\d+\.\d+\.\d+)$') { throw "Release tag must look like v1.2.3" }
+          if ($env:TAG -notmatch '^(?:v\.?)?(\d+\.\d+\.\d+)$') { throw "Release tag must look like 1.2.3" }
           $version = $Matches[1]
           @"
           namespace ClipKnife.Core

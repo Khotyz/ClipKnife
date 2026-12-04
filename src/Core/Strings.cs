@@ -12,7 +12,7 @@ namespace ClipKnife.Core
             { "cap_info", new[] { "Animated captions with a live player: import an SRT, edit it, add free text, pick one of 10 presets, trim, crop and export vertical video. The studio opens in its own window; keep ClipKnife open while you use it.", "Legendas animadas com player: importe um SRT, edite, adicione texto livre, escolha um dos 10 presets, corte, faça crop e exporte em vertical. O estúdio abre em uma janela própria; mantenha o ClipKnife aberto enquanto usa." } },
             { "cap_open", new[] { "Open caption studio", "Abrir o estúdio de legendas" } },
             { "upd_button", new[] { "Update to {0}", "Atualizar para {0}" } },
-            { "upd_ask", new[] { "Version {0} is available. Download it and restart ClipKnife?", "A versão {0} está disponível. Baixar e reiniciar o ClipKnife?" } },
+            { "upd_ask", new[] { "A new version is available: {0} (you have {1}).\n\nDownload and install it now? ClipKnife will restart.", "Nova versão disponível: {0} (você tem a {1}).\n\nDeseja baixar e instalar agora? O ClipKnife vai reiniciar." } },
             { "st_updating", new[] { "Downloading update", "Baixando atualização" } },
             { "err_update", new[] { "The update failed.", "A atualização falhou." } },
             { "app_tagline", new[] { "Video toolkit for AMD GPUs", "Canivete suíço de vídeo para GPUs AMD" } },
@@ -130,7 +130,6 @@ namespace ClipKnife.Core
             { "err_download", new[] { "FFmpeg download failed.", "Falha ao baixar o FFmpeg." } },
             { "err_generic", new[] { "Something went wrong.", "Algo deu errado." } },
             { "drv_ask", new[] { "Missing: a working AMD video encoder (it comes with the AMD graphics driver).\n\nOpen the AMD driver download page now?", "Está faltando: um encoder de vídeo AMD funcionando (ele vem no driver da placa AMD).\n\nDeseja abrir a página para baixar o driver agora?" } },
-            { "ai_note", new[] { "↳ made with the help of AI", "↳ feito com a ajuda de IA" } },
         };
 
         public static IEnumerable<string> Keys { get { return table.Keys; } }
