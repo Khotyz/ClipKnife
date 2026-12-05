@@ -28,7 +28,7 @@ namespace ClipKnife.App
             Click("HistoryButton", ShowHistory);
             Click("QueueButton", ShowQueue);
             Click("Enqueue", AddToQueue);
-            Click("ShellButton", ToggleShellMenu);
+            Click("ShellButton", ShowShellDialog);
             Click("PreSave", SavePreset);
             Click("PreDelete", DeletePreset);
             E<ComboBox>("PreList").SelectionChanged += (s, e) =>
@@ -230,52 +230,162 @@ namespace ClipKnife.App
 
         void ShowShellButton()
         {
-            E<Button>("ShellButton").Content = T_(settings.Get("shell_menu", "0") == "1" ? "shell_unregister" : "shell_register");
+            E<Button>("ShellButton").Content = T_("shell_button");
         }
 
         void StartShellMenu()
         {
             string state = settings.Get("shell_menu", null);
-            if (state == "1") RefreshShellMenu();
-            else if (state == null) WhenIdle(() => { if (settings.Get("shell_menu", null) == null) OfferShellMenu(); });
+            if (state == null)
+            {
+                WhenIdle(() => { if (settings.Get("shell_menu", null) == null) OfferShellMenu(); });
+                return;
+            }
+            RefreshShellMenu();
+            if (settings.Get("shell_win11", "0") == "1") CheckModernMenu();
+            else if (state == "1") WhenIdle(OfferModernMenu);
         }
 
         void OfferShellMenu()
         {
-            if (Ask(T_("shell_ask"))) SetShellMenu(true);
-            else RememberShellMenu(false);
+            bool yes = Ask(T_("shell_ask"));
+            RememberShellMenu(yes);
+            if (yes) OfferModernMenu();
         }
 
-        void ToggleShellMenu()
+        void OfferModernMenu()
         {
-            if (settings.Get("shell_menu", "0") == "1") SetShellMenu(false);
-            else OfferShellMenu();
+            if (!ShellComponent.Available || settings.Get("shell_win11", null) != null || settings.Get("shell_menu", "0") != "1") return;
+            if (Ask(T_("shell_win11_ask"))) InstallModernMenu();
+            else RememberModernMenu(false);
         }
 
-        void SetShellMenu(bool register)
+        void CheckModernMenu()
         {
+            Task.Factory.StartNew(() =>
+            {
+                if (ShellComponent.Registered() == false) Post(() => RememberModernMenu(false));
+            });
+        }
+
+        void InstallModernMenu()
+        {
+            if (running != null) return;
+            string exe = ExePath;
+            RunInBackground(ctx => ShellComponent.Install(exe), () =>
+            {
+                RememberModernMenu(true);
+                Status("shell_win11_added");
+            }, (error, cancelled) => RememberModernMenu(false));
+            Status("shell_working");
+        }
+
+        void RemoveModernMenu()
+        {
+            if (running != null) return;
+            RunInBackground(ctx => ShellComponent.Remove(), () =>
+            {
+                RememberModernMenu(false);
+                Status("shell_win11_removed");
+            });
+            Status("shell_working");
+        }
+
+        void RememberShellMenu(bool on)
+        {
+            settings.Set("shell_menu", on ? "1" : "0");
+            settings.Save();
+            if (RefreshShellMenu()) Status(on ? "shell_added" : "shell_removed");
+        }
+
+        void RememberModernMenu(bool on)
+        {
+            settings.Set("shell_win11", on ? "1" : "0");
+            settings.Save();
+            RefreshShellMenu();
+        }
+
+        bool RefreshShellMenu()
+        {
+            if (settings.Get("shell_menu", null) == null && settings.Get("shell_win11", null) == null) return true;
             try
             {
-                if (register) ExplorerMenu.Register(ExePath);
-                else ExplorerMenu.Unregister();
-                RememberShellMenu(register);
-                Status(register ? "shell_added" : "shell_removed");
+                ExplorerMenu.Apply(settings, ExePath);
+                return true;
             }
-            catch (Exception ex) { Fail("err_shell"); Show(ex.Message, MessageBoxImage.Error); }
+            catch (Exception ex)
+            {
+                Fail("err_shell");
+                Show(ex.Message, MessageBoxImage.Error);
+                return false;
+            }
         }
 
-        void RememberShellMenu(bool registered)
+        void ShowShellDialog()
         {
-            settings.Set("shell_menu", registered ? "1" : "0");
-            settings.Save();
-            ShowShellButton();
+            if (running != null) return;
+            bool on = settings.Get("shell_menu", "0") == "1";
+            bool modern = settings.Get("shell_win11", "0") == "1";
+            var d = Dialog(T_("shell_title"), 600, ShellComponent.Windows11 ? 460 : 300);
+            var body = new StackPanel();
+            body.Children.Add(Line(T_("shell_choose"), false, new Thickness(0, 0, 0, 10)));
+            var boxes = new CheckBox[ShellVerbs.All.Length];
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                var verb = ShellVerbs.All[i];
+                boxes[i] = new CheckBox { Content = T_(verb.Label), IsChecked = settings.Get("shell_" + verb.Tool, "1") == "1" };
+                body.Children.Add(boxes[i]);
+            }
+            Action next = null;
+            if (ShellComponent.Windows11)
+            {
+                body.Children.Add(Line(T_(modern ? "shell_win11_on" : "shell_win11_off"), false, new Thickness(0, 18, 0, 6)));
+                body.Children.Add(Line(T_(ShellComponent.Included || modern ? "shell_win11_info" : "shell_win11_missing"), true, new Thickness(0, 0, 0, 10)));
+                if (ShellComponent.Included || modern)
+                {
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 0, 0, 0) };
+                    Action_(row, T_(modern ? "shell_win11_remove" : "shell_win11_add"), () =>
+                    {
+                        if (modern) next = () => { SaveShellChoices(boxes, on); RemoveModernMenu(); };
+                        else next = () =>
+                        {
+                            if (!Array.Exists(boxes, b => b.IsChecked == true))
+                                foreach (var b in boxes) b.IsChecked = true;
+                            SaveShellChoices(boxes, true);
+                            InstallModernMenu();
+                        };
+                        d.Close();
+                    });
+                    body.Children.Add(row);
+                }
+            }
+            StackPanel buttons;
+            Frame(d, new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, out buttons);
+            var removeAll = Action_(buttons, T_("shell_remove_all"), () =>
+            {
+                next = () =>
+                {
+                    RememberShellMenu(false);
+                    if (modern) RemoveModernMenu();
+                };
+                d.Close();
+            });
+            removeAll.IsEnabled = on || modern;
+            var save = Action_(buttons, T_("shell_save"), () =>
+            {
+                next = () => SaveShellChoices(boxes, Array.Exists(boxes, b => b.IsChecked == true));
+                d.Close();
+            });
+            save.IsDefault = true;
+            Action_(buttons, T_("close"), d.Close);
+            Open(d);
+            if (next != null) next();
         }
 
-        void RefreshShellMenu()
+        void SaveShellChoices(CheckBox[] boxes, bool on)
         {
-            if (settings.Get("shell_menu", "0") != "1") return;
-            try { ExplorerMenu.Register(ExePath); }
-            catch (Exception) { }
+            for (int i = 0; i < boxes.Length; i++) settings.Set("shell_" + ShellVerbs.All[i].Tool, boxes[i].IsChecked == true ? "1" : "0");
+            RememberShellMenu(on);
         }
     }
 }

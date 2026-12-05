@@ -73,6 +73,7 @@ dist/
 *.clipknife.json
 __pycache__/
 bin/
+*.msix
 obj/
 .vs/
 *.user

@@ -26,9 +26,18 @@ Also included:
 - **My presets:** save the options of any tool under a name
 - **Trim thumbnails:** click a frame to set the start, right-click to set the end
 - **Time left** next to the progress percentage
-- **Explorer menu (optional):** Compress, Convert and Extract audio on the right-click menu of files, for your Windows user only
+- **Explorer menu (optional):** Compress, Convert and Extract audio on the right-click menu of files, each one can be turned on or off
 
 History is stored in `clipknife.history.json` and presets in `clipknife.presets.json`, next to `ClipKnife.ini`.
+
+## Windows 11 menu
+
+Without any extra step the options appear under **Show more options**. To place them in the main Windows 11
+menu, open **Explorer menu…** and choose **Add to Windows 11 main menu**. Windows asks for administrator
+permission once, because the menu component is installed as an unsigned package
+([`Add-AppxPackage -AllowUnsigned`](https://learn.microsoft.com/windows/msix/package/unsigned-package)).
+No certificate is added to your system. Its files are kept in `%LocalAppData%\ClipKnife\shell`, and
+**Remove from Windows 11 main menu** or the uninstaller takes it out.
 
 ## Keyboard shortcuts
 
@@ -95,7 +104,9 @@ so the result matches what you see. Export speed depends mostly on frame count; 
 **Visual Studio 2022:** install the *.NET desktop development* workload, open `ClipKnife.sln` and press F5.
 The project is C#.
 
-**Without Visual Studio:** run `build.bat`. It uses the C# compiler that ships with Windows; no SDK or packages.
+**Without Visual Studio:** run `build.bat`. It uses the C# compiler that ships with Windows; no SDK or packages. The Windows 11 menu
+component is the one exception: it is compiled only when the Visual Studio *Desktop development with C++*
+workload and a Windows SDK are installed (official releases include it); everything else builds without them.
 The results are `dist\ClipKnife.exe` and `dist\ClipKnife.Cli.exe`.
 
 ## Releases and auto-update
@@ -126,6 +137,7 @@ AMD hardware encoding cannot be covered by these tests and has to be checked on 
 src/Core   FFmpeg commands, jobs, download, updater, studio server (no UI code)
 src/App    WPF window
 src/Cli    Command line
+src/Shell  Windows 11 menu component (C++) and package manifest
 src/Web    Caption studio (HTML, CSS, JavaScript). Presets live in presets.js
 tests      Automated tests
 assets     Logo

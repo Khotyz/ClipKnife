@@ -46,11 +46,16 @@ Name: "{autodesktop}\ClipKnife"; Filename: "{app}\ClipKnife.exe"; Tasks: desktop
 Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Compress"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Convert"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Audio"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\ClipKnife"; Flags: dontcreatekey uninsdeletekey
+
+[UninstallRun]
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -Command ""Get-AppxPackage -Name Khotyz.ClipKnife.Shell | Remove-AppxPackage"""; Flags: runhidden; RunOnceId: "ShellPackage"
 
 [Run]
 Filename: "{app}\ClipKnife.exe"; Description: "{cm:LaunchProgram,ClipKnife}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\ClipKnife\shell"
 Type: filesandordirs; Name: "{app}\ffmpeg"
 Type: files; Name: "{app}\ClipKnife.ini"
 Type: files; Name: "{app}\clipknife.history.json"

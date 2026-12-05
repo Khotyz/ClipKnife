@@ -1,0 +1,4 @@
+LIBRARY ClipKnife.Shell
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

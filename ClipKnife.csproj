@@ -60,4 +60,17 @@
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="BuildShellComponent" Condition="'$(OS)' == 'Windows_NT'" Inputs="src\Shell\ClipKnifeShell.cpp;src\Shell\ClipKnifeShell.def;src\Shell\AppxManifest.xml;src\Shell\build-shell.ps1" Outputs="build\shell\ClipKnife.Shell.dll;build\shell\ClipKnife.Shell.msix">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File src\Shell\build-shell.ps1" WorkingDirectory="$(MSBuildProjectDirectory)" ContinueOnError="true" />
+  </Target>
+  <Target Name="EmbedShellComponent" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildShellComponent">
+    <ItemGroup>
+      <EmbeddedResource Include="build\shell\ClipKnife.Shell.dll" Condition="Exists('build\shell\ClipKnife.Shell.msix')">
+        <LogicalName>ClipKnife.Shell.dll</LogicalName>
+      </EmbeddedResource>
+      <EmbeddedResource Include="build\shell\ClipKnife.Shell.msix" Condition="Exists('build\shell\ClipKnife.Shell.msix')">
+        <LogicalName>ClipKnife.Shell.msix</LogicalName>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
 </Project>

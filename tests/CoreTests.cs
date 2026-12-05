@@ -133,6 +133,20 @@ static class CoreTests
         Check("launch arguments", launch.Tool == "Audio" && launch.Files.Count == 1 && launch.Files[0].EndsWith("a b.mp4"));
         Check("shell command", ShellVerbs.Command(@"C:\Program Files\ClipKnife.exe", "convert") == @"""C:\Program Files\ClipKnife.exe"" ""%1"" --tool convert");
 
+        string manifest = File.ReadAllText(Path.Combine("src", "Shell", "AppxManifest.xml"));
+        string native = File.ReadAllText(Path.Combine("src", "Shell", "ClipKnifeShell.cpp"));
+        var xml = new System.Xml.XmlDocument();
+        xml.LoadXml(manifest);
+        bool wired = manifest.Contains("Name=\"" + ShellPackage.Name + "\"") && manifest.Contains("Version=\"" + ShellPackage.Version + "\"");
+        foreach (var verb in ShellVerbs.All)
+        {
+            var g = new Guid(verb.Clsid).ToString("N");
+            wired = wired && manifest.Split(new[] { verb.Clsid }, StringSplitOptions.None).Length == 3
+                && native.ToUpperInvariant().Replace("0X", "0x").Contains("0x" + g.Substring(0, 8).ToUpperInvariant())
+                && native.Contains("L\"" + verb.Name + "\", L\"" + verb.Tool + "\"");
+        }
+        Check("Windows 11 menu ids match", wired);
+        Check("powershell quoting", ShellPackage.Quoted("C:\\O'Brien\u2019s") == "'C:\\O''Brien\u2019\u2019s'");
         Check("time parsing", Fmt.ParseTime("1:02:03.5") == 3723.5 && Fmt.ParseTime("x") < 0);
         Check("quoting", Proc.Quote(@"C:\a b\") == "\"C:\\a b\\\\\"");
 

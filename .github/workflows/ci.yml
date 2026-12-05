@@ -31,6 +31,23 @@ jobs:
           git checkout --detach FETCH_HEAD
       - shell: cmd
         run: call build.bat
+      - name: Register the Windows 11 menu package
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'shell check'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item build\shell\ClipKnife.Shell.dll, build\shell\ClipKnife.Shell.msix, assets\logo.png, dist\ClipKnife.exe $dir
+          Add-AppxPackage -Path "$dir\ClipKnife.Shell.msix" -ExternalLocation $dir -AllowUnsigned
+          $package = Get-AppxPackage -Name Khotyz.ClipKnife.Shell
+          if (-not $package) { throw 'The package was not registered' }
+          try {
+            [Activator]::CreateInstance([Type]::GetTypeFromCLSID([Guid]'9D75D5C3-2B61-48A2-A719-12AC88ABE9D1')) | Out-Null
+            Write-Host 'The menu command can be activated'
+          } catch {
+            Write-Host "::warning::Activation failed on this runner: $_"
+          }
+          $package | Remove-AppxPackage
       - uses: actions/upload-artifact@v4
         with:
           name: ClipKnife
