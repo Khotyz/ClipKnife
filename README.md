@@ -11,12 +11,54 @@
 | Vertical 9:16 | Blurred or black background, zoom, offsets, frame preview, 10 s sample |
 | Trim | Instant lossless cut or frame-accurate re-encode |
 | GIF | Palette-optimized GIFs |
-| Extract audio | MP3, M4A or WAV, optional loudness normalization |
+| Extract audio | MP3, M4A, WAV, FLAC, Opus or AAC, optional loudness normalization |
 | Convert | Remux to MP4/MKV/MOV, or re-encode with resolution and frame rate caps |
-| Adjust | Speed, rotation, mirror, mute, loudness |
-| Merge | Joins videos of different sizes and frame rates |
+| Adjust | Speed, fade in and out, rotation, mirror, mute, loudness |
+| Merge | Joins videos of different sizes and frame rates, to MP4 or MKV |
 
-Platform limits change from time to time; you can always type a custom size.
+Platform limits change from time to time; you can always type a custom size. Compress can also write MP4 or MKV.
+
+Also included:
+
+- **Media details:** container, duration, bitrate and a table of every stream
+- **Job history:** the last 50 jobs, with Redo and Show in folder
+- **Batch queue:** line up jobs with **Queue**, reorder them and run them one after another
+- **My presets:** save the options of any tool under a name
+- **Trim thumbnails:** click a frame to set the start, right-click to set the end
+- **Time left** next to the progress percentage
+- **Explorer menu (optional):** Compress, Convert and Extract audio on the right-click menu of files, for your Windows user only
+
+History is stored in `clipknife.history.json` and presets in `clipknife.presets.json`, next to `ClipKnife.ini`.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+O | Open a file |
+| Ctrl+S | Choose where to save |
+| Enter | Start (when not typing in a text box) |
+| Esc | Cancel the running job |
+| Ctrl+1 … Ctrl+9 | Switch tool |
+| Ctrl+H / Ctrl+D / Ctrl+Q | History / Details / Queue |
+
+## Command line
+
+`ClipKnife.Cli.exe` runs the same tools without the window. It is produced by `build.bat` and by the solution.
+
+```bat
+ClipKnife.Cli compress -i "my video.mp4" --max-size 20 --codec hevc
+ClipKnife.Cli vertical -i clip.mp4 -o short.mp4 --zoom 1.35 --blur 25
+ClipKnife.Cli adjust -i clip.mp4 --speed 1.5 --fade-in 1 --fade-out 2
+ClipKnife.Cli audio -i clip.mp4 --format opus --normalize
+ClipKnife.Cli merge -i a.mp4 -i b.mp4 -o joined.mkv
+ClipKnife.Cli compress -i clip.mp4 --preset "My preset"
+ClipKnife.Cli probe -i clip.mp4
+```
+
+Run `ClipKnife.Cli help` for every option. Progress goes to stderr. Exit codes: `0` ok, `1` bad arguments,
+`2` FFmpeg failed, `3` cancelled. `--software` uses software encoders (needs an FFmpeg build that has them).
+An output given with `-o` is overwritten; without `-o` a new name is chosen next to the input.
+The command line does not download FFmpeg: it uses the one ClipKnife downloaded, or one on `PATH`.
 
 ## Requirements
 
@@ -54,7 +96,7 @@ so the result matches what you see. Export speed depends mostly on frame count; 
 The project is C#.
 
 **Without Visual Studio:** run `build.bat`. It uses the C# compiler that ships with Windows; no SDK or packages.
-The result is `dist\ClipKnife.exe`.
+The results are `dist\ClipKnife.exe` and `dist\ClipKnife.Cli.exe`.
 
 ## Releases and auto-update
 
@@ -72,7 +114,7 @@ To turn checks off, add `auto_update=0` to `ClipKnife.ini`.
 On Linux with Mono and FFmpeg:
 
 ```sh
-sh tests/run.sh              # core tools, with software encoders
+sh tests/run.sh              # core tools and command line, with software encoders
 python3 tests/studio_test.py # caption studio end to end (needs Playwright)
 ```
 
@@ -83,6 +125,7 @@ AMD hardware encoding cannot be covered by these tests and has to be checked on 
 ```
 src/Core   FFmpeg commands, jobs, download, updater, studio server (no UI code)
 src/App    WPF window
+src/Cli    Command line
 src/Web    Caption studio (HTML, CSS, JavaScript). Presets live in presets.js
 tests      Automated tests
 assets     Logo

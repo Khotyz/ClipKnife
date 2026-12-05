@@ -12,7 +12,6 @@ using System.Web.Script.Serialization;
 
 namespace ClipKnife.Core
 {
-    /// <summary>Settings of one caption export, sent by the studio page. Geometry is computed in studio.js.</summary>
     public class ExportRequest
     {
         public double start { get; set; }
@@ -58,11 +57,6 @@ namespace ClipKnife.Core
         }
     }
 
-    /// <summary>
-    /// A tiny local web server behind the caption studio. The page draws the captions with
-    /// JavaScript and posts them back as transparent PNG frames, which FFmpeg lays over the video,
-    /// so the export matches the preview exactly.
-    /// </summary>
     public class StudioServer : IDisposable
     {
         readonly HttpListener listener = new HttpListener();
@@ -88,7 +82,6 @@ namespace ClipKnife.Core
             probe.Start();
             int port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
-            // "localhost" prefixes do not require administrator rights and are not reachable from the network.
             listener.Prefixes.Add("http://localhost:" + port + "/");
             listener.Start();
             Url = "http://localhost:" + port + "/?t=" + token;
@@ -171,7 +164,6 @@ namespace ClipKnife.Core
             };
         }
 
-        /// <summary>Many SRT files are saved as Windows-1252 instead of UTF-8.</summary>
         static string ReadSubtitles(string file)
         {
             var bytes = File.ReadAllBytes(file);
@@ -179,7 +171,6 @@ namespace ClipKnife.Core
             catch (DecoderFallbackException) { return Encoding.GetEncoding(1252).GetString(bytes); }
         }
 
-        /// <summary>Range requests are required for seeking in the browser player.</summary>
         static void SendFile(HttpListenerContext c, string file)
         {
             using (var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -212,7 +203,6 @@ namespace ClipKnife.Core
             }
         }
 
-        /// <summary>Makes a small H.264 copy for formats the browser cannot play (HEVC, MKV, AVI...).</summary>
         void MakeProxy()
         {
             lock (gate)
@@ -261,7 +251,6 @@ namespace ClipKnife.Core
                 try { data.WriteTo(export.StandardInput.BaseStream); export.StandardInput.BaseStream.Flush(); }
                 catch (IOException)
                 {
-                    // FFmpeg may close the pipe once it has all the video it needs.
                     if (export.HasExited && export.ExitCode != 0) throw new UserError("err_ffmpeg", exportErrors.Result);
                 }
             }

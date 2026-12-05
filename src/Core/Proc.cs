@@ -10,11 +10,11 @@ namespace ClipKnife.Core
 {
     public class ProcResult { public int Code; public string Output; public string Error; }
 
-    /// <summary>Cancellation and progress state shared between the UI and a running job.</summary>
     public class JobContext
     {
         public volatile bool Cancelled;
         public Action<double, string> Progress = delegate { };
+        public volatile string TimeLeft;
         Process current;
         readonly object gate = new object();
 
@@ -33,10 +33,8 @@ namespace ClipKnife.Core
         public void ThrowIfCancelled() { if (Cancelled) throw new OperationCanceledException(); }
     }
 
-    /// <summary>Runs ffmpeg/ffprobe without a console window.</summary>
     public static class Proc
     {
-        /// <summary>Quotes one argument following the Windows CommandLineToArgvW rules.</summary>
         public static string Quote(string a)
         {
             if (a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"', '\'' }) < 0) return a;
@@ -82,7 +80,6 @@ namespace ClipKnife.Core
             }
         }
 
-        /// <summary>Runs an ffmpeg encode, reporting progress from "-progress pipe:1".</summary>
         public static ProcResult Encode(string ffmpeg, IEnumerable<string> args, double duration, string label, JobContext job)
         {
             job.ThrowIfCancelled();
@@ -93,18 +90,27 @@ namespace ClipKnife.Core
                 job.Attach(p);
                 var e = p.StandardError.ReadToEndAsync();
                 string line;
+                var eta = new EtaEstimator();
+                var clock = Stopwatch.StartNew();
+                job.TimeLeft = null;
                 job.Progress(0, label);
                 while ((line = p.StandardOutput.ReadLine()) != null)
                 {
+                    if (line == "progress=end" && duration > 0) { job.TimeLeft = null; job.Progress(100, label); }
                     long us;
                     if (line.StartsWith("out_time_us=") && duration > 0 &&
                         long.TryParse(line.Substring(12), NumberStyles.Integer, CultureInfo.InvariantCulture, out us))
                     {
-                        double f = Math.Max(0, Math.Min(1, us / 1000000.0 / duration));
+                        double done = Math.Max(0, us / 1000000.0);
+                        double f = Math.Min(1, done / duration);
+                        eta.Add(clock.Elapsed.TotalSeconds, done);
+                        double left = eta.Remaining(duration);
+                        job.TimeLeft = left < 0 ? null : EtaEstimator.Short(left);
                         job.Progress(f * 100, label);
                     }
                 }
                 p.WaitForExit();
+                job.TimeLeft = null;
                 job.ThrowIfCancelled();
                 return new ProcResult { Code = p.ExitCode, Output = "", Error = e.Result };
             }

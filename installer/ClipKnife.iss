@@ -1,5 +1,4 @@
-﻿; Inno Setup script. Built by the release workflow after dist\ClipKnife.exe exists.
-#ifndef AppVersion
+﻿#ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
 
@@ -9,7 +8,6 @@ AppName=ClipKnife
 AppVersion={#AppVersion}
 AppPublisher=Khotyz
 AppPublisherURL=https://github.com/Khotyz/ClipKnife
-; Per-user install: no administrator prompt, and the app can update itself.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\ClipKnife
 DisableProgramGroupPage=yes
@@ -44,13 +42,19 @@ Source: "..\THIRD-PARTY.md"; DestDir: "{app}"
 Name: "{autoprograms}\ClipKnife"; Filename: "{app}\ClipKnife.exe"
 Name: "{autodesktop}\ClipKnife"; Filename: "{app}\ClipKnife.exe"; Tasks: desktopicon
 
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Compress"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Audio"; Flags: dontcreatekey uninsdeletekey
+
 [Run]
-; On first start the app offers to download FFmpeg and checks the AMD encoder.
 Filename: "{app}\ClipKnife.exe"; Description: "{cm:LaunchProgram,ClipKnife}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\ffmpeg"
 Type: files; Name: "{app}\ClipKnife.ini"
+Type: files; Name: "{app}\clipknife.history.json"
+Type: files; Name: "{app}\clipknife.presets.json"
 Type: files; Name: "{app}\ClipKnife.exe.old"
 
 [Code]

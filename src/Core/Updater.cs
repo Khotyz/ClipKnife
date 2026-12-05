@@ -11,7 +11,6 @@ namespace ClipKnife.Core
 {
     public class Release { public Version Version; public string Tag, ExeUrl, Sha256, PageUrl; }
 
-    /// <summary>Self-update from the latest published GitHub release.</summary>
     public static class Updater
     {
         public const string Asset = "ClipKnife-Portable.exe";
@@ -23,10 +22,6 @@ namespace ClipKnife.Core
             return new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0);
         }
 
-        /// <summary>
-        /// Returns the release if it is newer than the current version and has the portable executable.
-        /// The checksum is the "digest" GitHub publishes for every release asset.
-        /// </summary>
         public static Release Parse(string json, string current)
         {
             var root = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
@@ -63,10 +58,6 @@ namespace ClipKnife.Core
                 return Parse(wc.DownloadString("https://api.github.com/repos/" + repository + "/releases/latest"), current);
         }
 
-        /// <summary>
-        /// Downloads and verifies the new executable, then swaps it in. Windows allows renaming a
-        /// running executable, so the old one becomes ".old" and is deleted on the next start.
-        /// </summary>
         public static void Apply(Release r, string exePath, JobContext ctx)
         {
             string fresh = exePath + ".new", old = exePath + ".old";

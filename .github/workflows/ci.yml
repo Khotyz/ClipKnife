@@ -11,7 +11,6 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      # actions/checkout cannot fetch SHA-256 repositories, so clone with git directly.
       - name: Get the source
         shell: bash
         run: |
@@ -24,7 +23,6 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      # actions/checkout cannot fetch SHA-256 repositories, so clone with git directly.
       - name: Get the source
         shell: bash
         run: |
@@ -36,4 +34,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ClipKnife
-          path: dist/ClipKnife.exe
+          path: |
+            dist/ClipKnife.exe
+            dist/ClipKnife.Cli.exe

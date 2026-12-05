@@ -3,10 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using ClipKnife.Core;
 
-/// <summary>
-/// Runs every tool against a real FFmpeg using software encoders.
-/// AMD hardware encoding cannot be covered here and must be tested on an AMD machine.
-/// </summary>
 static class CoreTests
 {
     static int failed;
@@ -73,6 +69,70 @@ static class CoreTests
         Check("cancel keeps existing file", File.ReadAllText(keep) == "original" && Directory.GetDirectories(dir).Length == 0);
         try { new TrimJob { Source = m, End = 2, FFmpeg = ff.FFmpeg, Output = src }.Execute(new JobContext()); Check("same file", false); }
         catch (UserError) { Check("source is protected", true); }
+        Check("mkv compress", Run("mkvc", new CompressJob { Source = m, MaxBytes = 1048576, Codec = Codec.Hevc, Container = Container.Mkv }, "c.mkv").Width > 0);
+        var faded = Run("fade", new AdjustJob { Source = m, Speed = 2, FadeIn = 1, FadeOut = 1 }, "fd.mp4");
+        Check("fade with speed", Math.Abs(faded.Duration - 4) < 0.3 && faded.HasAudio);
+        Check("probe details", m.Streams.Count == 2 && m.Streams[0].Codec == "h264" && m.Streams[1].SampleRate > 0 && m.Container.Contains("mp4"));
+        var parsed = MediaInfo.Parse("stream|index=0|codec_type=video|width=100|height=50|r_frame_rate=25/1|side_data|rotation=-90\nformat|duration=3.5|format_name=x\n");
+        Check("parse rotation", parsed.Width == 50 && parsed.Height == 100 && parsed.Fps == 25 && parsed.Duration == 3.5);
+
+        Func<string, MediaInfo> probe = path => MediaInfo.Probe(ff.FFprobe, path);
+        Job[] jobs = {
+            new CompressJob { Source = m, MaxBytes = 20971520, Codec = Codec.Av1, AutoScale = false, Container = Container.Mkv },
+            new VerticalJob { Source = m, Zoom = 1.35, OffsetX = -7, Blur = 3, BlackBackground = true, Qp = 24 },
+            new TrimJob { Source = m, Start = 1.25, End = 4, Precise = true, Codec = Codec.Hevc },
+            new GifJob { Source = m, Start = 1, Length = 2.5, Width = 320, Fps = 24 },
+            new AudioJob { Source = m, Format = AudioFormat.Opus, Normalize = true },
+            new ConvertJob { Source = m, Remux = false, MaxShortSide = 720, MaxFps = 30 },
+            new AdjustJob { Source = m, Speed = 1.5, Rotate = Turn.Left, Mirror = true, FadeIn = 0.5, FadeOut = 2 },
+            new MergeJob { Sources = new List<MediaInfo> { m, q }, Container = Container.Mkv, Qp = 29 }
+        };
+        var history = new History(dir);
+        foreach (var job in jobs) { job.Output = Path.Combine(dir, "redo " + job.Tool + job.SuggestedExtension); history.Add(job.ToSpec(), 1, 2, true, null); }
+        var saved = new History(dir).Entries;
+        bool same = saved.Count == jobs.Length;
+        for (int i = 0; same && i < jobs.Length; i++)
+        {
+            var before = jobs[jobs.Length - 1 - i].ToSpec();
+            var after = saved[i].Spec.Build(probe).ToSpec();
+            same = before.Tool == after.Tool && before.Output == after.Output && string.Join("|", before.Inputs.ToArray()) == string.Join("|", after.Inputs.ToArray())
+                && before.Options.Count == after.Options.Count;
+            foreach (var kv in before.Options) same = same && after.Options.ContainsKey(kv.Key) && after.Options[kv.Key] == kv.Value;
+            if (!same) Console.WriteLine("     mismatch in " + before.Tool);
+        }
+        Check("history redo round trip", same);
+        var redo = new AudioJob { Source = m, Format = AudioFormat.Flac, Output = Path.Combine(dir, "again.flac") }.ToSpec().Build(probe);
+        redo.FFmpeg = ff.FFmpeg;
+        redo.Execute(new JobContext());
+        Check("redo runs", probe(redo.Output).HasAudio);
+        for (int i = 0; i < 60; i++) history.Add(redo.ToSpec(), i, 1, false, "x");
+        Check("history limit", new History(dir).Entries.Count == History.Limit && new History(dir).Entries[0].Size == 59);
+        history.Clear();
+        Check("history clear", new History(dir).Entries.Count == 0);
+        File.WriteAllText(Path.Combine(dir, "clipknife.history.json"), "broken{");
+        Check("history survives bad file", new History(dir).Entries.Count == 0);
+
+        var presets = new Presets(dir);
+        presets.Put("Merge", "My one", new Dictionary<string, string> { { "MgHevc", "1" }, { "MgQMid", "1" }, { "MgMkv", "1" } });
+        var applied = new JobSpec { Tool = "Merge" };
+        Presets.Apply(applied, new Presets(dir).Get("Merge", "my ONE"));
+        Check("preset round trip", applied.Options["codec"] == "hevc" && applied.Options["qp"] == "24" && applied.Options["container"] == "mkv");
+        presets.Delete("Merge", "My one");
+        Check("preset delete", new Presets(dir).Names("Merge").Count == 0);
+
+        var eta = new EtaEstimator();
+        for (int i = 0; i < 12; i++) eta.Add(i, i * 2);
+        Check("eta", Math.Abs(eta.Remaining(100) - 39) < 0.01 && eta.Remaining(0) < 0 && eta.Remaining(10000) < 0);
+        var jumpy = new EtaEstimator();
+        double[] done = { 5, 5.1, 5.2, 45, 45.1, 45.2 };
+        for (int i = 0; i < done.Length; i++) jumpy.Add(i, done[i]);
+        Check("eta hidden when unstable", jumpy.Remaining(100) < 0);
+        Check("eta text", EtaEstimator.Short(72) == "1m 12s" && EtaEstimator.Short(9) == "9s" && EtaEstimator.Short(3720) == "1h 02m");
+
+        var launch = LaunchArgs.Parse(new[] { @"C:\My Videos\a b.mp4", "--tool", "audio" }, new[] { "Compress", "Audio" });
+        Check("launch arguments", launch.Tool == "Audio" && launch.Files.Count == 1 && launch.Files[0].EndsWith("a b.mp4"));
+        Check("shell command", ShellVerbs.Command(@"C:\Program Files\ClipKnife.exe", "convert") == @"""C:\Program Files\ClipKnife.exe"" ""%1"" --tool convert");
+
         Check("time parsing", Fmt.ParseTime("1:02:03.5") == 3723.5 && Fmt.ParseTime("x") < 0);
         Check("quoting", Proc.Quote(@"C:\a b\") == "\"C:\\a b\\\\\"");
 

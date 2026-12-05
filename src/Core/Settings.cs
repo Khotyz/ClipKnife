@@ -5,17 +5,18 @@ using System.Text;
 
 namespace ClipKnife.Core
 {
-    /// <summary>Portable key=value settings, stored next to the executable when possible.</summary>
     public class Settings
     {
         readonly Dictionary<string, string> values = new Dictionary<string, string>();
         string file;
 
+        public string Folder { get { return Path.GetDirectoryName(file); } }
+
         public static Settings Load(string appDir)
         {
             var s = new Settings();
             string dir = FFmpegSetup.Writable(appDir) ? appDir : FFmpegSetup.DataDir();
-            s.file = Path.Combine(dir, "ClipKnife.ini");
+            s.file = Path.Combine(Path.GetFullPath(dir), "ClipKnife.ini");
             try
             {
                 if (File.Exists(s.file))

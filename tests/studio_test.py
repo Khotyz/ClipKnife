@@ -38,7 +38,6 @@ try:
             data = page.evaluate('canvas.toDataURL("image/png")')
             import base64
             open(os.path.join(shots, f'preset_{i}.png'), 'wb').write(base64.b64decode(data.split(',')[1]))
-        # Clicking a caption jumps to it, both paused and playing.
         page.evaluate('video.pause(); video.currentTime = 0')
         page.locator('.cue textarea').nth(1).click()
         page.wait_for_function('!video.seeking && video.currentTime >= 3.1 && video.currentTime < 3.6 && video.paused')
@@ -46,13 +45,11 @@ try:
         page.wait_for_function('!video.paused')
         page.locator('.cue').nth(1).click(position={'x': 5, 'y': 5})
         page.wait_for_function('video.currentTime >= 3.05 && !video.paused')
-        # A new caption must not overlap an existing one, and gets the keyboard focus.
         page.evaluate('video.pause(); video.currentTime = 1')
         page.wait_for_function('!video.seeking')
         page.click('#add')
         assert page.evaluate('selected.start >= 5.4 && selected.end > selected.start && document.activeElement.tagName === "TEXTAREA"'), page.evaluate('JSON.stringify(cues)')
         page.locator('.cue.selected .delete').click()
-        # The toolbar stays visible with a long list.
         page.evaluate('window.saved = cues.slice(); for (let i = 0; i < 40; i++) cues.push({start: i / 10, end: i / 10 + .1, text: "x" + i}); renderList(); document.getElementById("list").scrollTop = 99999')
         assert page.locator('#add').is_visible() and page.locator('#add').bounding_box()['y'] < 200
         assert page.evaluate('document.getElementById("list").scrollTop > 0')
@@ -75,7 +72,6 @@ try:
         assert abs(float(meta['format']['duration']) - 2.5) < 0.15, meta
         assert any(s['codec_type'] == 'audio' for s in meta['streams'])
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', '0.8', '-i', out, '-frames:v', '1', os.path.join(shots, 'export_frame.png')], check=True)
-        # Original format with a manual crop must export too.
         os.remove(out)
         page.evaluate('settings.format = "original"; settings.cropL = 10; settings.cropB = 5; setTrim(0, 1)')
         page.click('#export')

@@ -8,7 +8,6 @@ using System.Text.RegularExpressions;
 
 namespace ClipKnife.Core
 {
-    /// <summary>Finds FFmpeg, or downloads an LGPL build into the application folder.</summary>
     public class FFmpegSetup
     {
         const string BaseUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/";
@@ -53,7 +52,6 @@ namespace ClipKnife.Core
             catch (Exception) { return false; }
         }
 
-        /// <summary>Downloads, verifies (SHA-256) and unpacks FFmpeg.</summary>
         public static void Download(string appDir, JobContext ctx)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -81,10 +79,6 @@ namespace ClipKnife.Core
             finally { try { File.Delete(zip); } catch (Exception) { } }
         }
 
-        /// <summary>
-        /// Picks the newest stable LGPL build listed in checksums.sha256. Old branches are retired
-        /// over time, so no version number is hard-coded; "master" is the last resort.
-        /// </summary>
         public static bool PickPackage(string checksums, out string package, out string hash)
         {
             package = hash = null;
@@ -109,7 +103,6 @@ namespace ClipKnife.Core
             {
                 foreach (var e in archive.Entries)
                 {
-                    // Only a fixed set of file names is extracted, flattened into the target folder.
                     if (e.Name == "ffmpeg.exe" || e.Name == "ffprobe.exe" || e.Name == "LICENSE.txt")
                         e.ExtractToFile(Path.Combine(target, e.Name), true);
                 }

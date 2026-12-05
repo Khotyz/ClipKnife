@@ -19,8 +19,7 @@ using ClipKnife.Core;
 
 namespace ClipKnife.App
 {
-    /// <summary>The single application window. The layout lives in MainWindow.xaml.</summary>
-    public class MainView
+    public partial class MainView
     {
         public readonly Window Window;
         static readonly string[] Tools = { "Captions", "Compress", "Vertical", "Trim", "Gif", "Audio", "Convert", "Adjust", "Merge" };
@@ -41,9 +40,12 @@ namespace ClipKnife.App
 
         public MainView(string[] args)
         {
+            var launch = LaunchArgs.Parse(args, Tools);
             using (var s = Resource("MainWindow.xaml")) Window = (Window)XamlReader.Load(s);
             settings = Settings.Load(appDir);
             ff = FFmpegSetup.Locate(appDir);
+            history = new History(settings.Folder);
+            presets = new Presets(settings.Folder);
 
             using (var s = Resource("logo.png"))
             {
@@ -59,16 +61,18 @@ namespace ClipKnife.App
             ApplyTheme();
             Wire();
             ApplyLanguage();
-            SelectTool(Array.IndexOf(Tools, settings.Get("tool", "Compress")) >= 0 ? settings.Get("tool", "Compress") : "Compress");
+            string first = launch.Tool ?? settings.Get("tool", "Compress");
+            SelectTool(Array.IndexOf(Tools, first) >= 0 ? first : "Compress");
+            pending = launch.Files.ToArray();
             Status("st_ready");
 
             Window.ContentRendered += (s, e) =>
             {
                 RefreshFFmpeg();
                 CheckForUpdate();
-                // Offer to fetch what is missing before the user runs into it.
                 if (!ff.Found) DownloadFFmpeg();
-                if (args.Length > 0 && ff.Found) Load(args[0]);
+                else LoadPending();
+                StartShellMenu();
             };
         }
 
@@ -78,7 +82,6 @@ namespace ClipKnife.App
         string Txt(string name) { return E<TextBox>(name).Text.Trim(); }
         static string T_(string key, params object[] a) { return Strings.Get(key, a); }
 
-        // ---------- Setup ----------
 
         void Wire()
         {
@@ -87,8 +90,8 @@ namespace ClipKnife.App
                 string name = t;
                 E<RadioButton>("Nav" + t).Checked += (s, e) => SelectTool(name);
             }
-            E<RadioButton>("LangEn").Checked += (s, e) => { Strings.Language = "en"; ApplyLanguage(); };
-            E<RadioButton>("LangPt").Checked += (s, e) => { Strings.Language = "pt-BR"; ApplyLanguage(); };
+            E<RadioButton>("LangEn").Checked += (s, e) => { Strings.Language = "en"; ApplyLanguage(); RefreshShellMenu(); };
+            E<RadioButton>("LangPt").Checked += (s, e) => { Strings.Language = "pt-BR"; ApplyLanguage(); RefreshShellMenu(); };
 
             Click("InBrowse", () => { var f = PickFiles(false); if (f.Length > 0) Load(f[0]); });
             E<TextBox>("InPath").KeyDown += (s, e) => { if (e.Key == Key.Return) Load(Txt("InPath")); };
@@ -117,8 +120,10 @@ namespace ClipKnife.App
             Click("VtPreview", Preview);
 
             foreach (var n in new[] { "TrFast", "TrPrecise", "CvRemux", "CvReencode" }) E<RadioButton>(n).Checked += (s, e) => { Toggles(); SuggestOutput(); };
-            foreach (var n in new[] { "CvMp4", "CvMkv", "CvMov", "AuMp3", "AuM4a", "AuWav" }) E<RadioButton>(n).Checked += (s, e) => SuggestOutput();
+            foreach (var n in new[] { "CvMp4", "CvMkv", "CvMov", "AuMp3", "AuM4a", "AuWav", "AuFlac", "AuOpus", "AuAac", "CmMp4", "CmMkv", "MgMp4", "MgMkv" })
+                E<RadioButton>(n).Checked += (s, e) => SuggestOutput();
             Toggles();
+            WireExtras();
 
             Click("MgAdd", () => AddToMerge(PickFiles(true)));
             Click("MgRemove", () => { int i = E<ListBox>("MgList").SelectedIndex; if (i >= 0) { merge.RemoveAt(i); RefreshMerge(i); } });
@@ -145,7 +150,6 @@ namespace ClipKnife.App
                     if (!Ask(T_("ask_quit"))) { e.Cancel = true; return; }
                     var job = running;
                     job.Cancel();
-                    // Give the worker a moment to delete its temporary folder.
                     if (worker != null) try { worker.Wait(4000); } catch (AggregateException) { }
                 }
                 if (studio != null)
@@ -155,13 +159,15 @@ namespace ClipKnife.App
                 }
                 SaveOptions();
             };
+            Window.Closed += (s, e) => CloseThumbnails();
         }
 
         void Click(string name, Action a) { E<Button>(name).Click += (s, e) => a(); }
 
         static readonly string[] Remembered = { "CmSize", "CmMB", "CmGB", "CmH264", "CmHevc", "CmAv1", "CmScale",
             "VtZoom", "VtX", "VtY", "VtBlur", "VtBlurBg", "VtBlackBg", "VtH264", "VtHevc", "VtQHigh", "VtQMid", "VtQLow",
-            "GfW320", "GfW480", "GfW720", "GfF10", "GfF15", "GfF24", "AuMp3", "AuM4a", "AuWav" };
+            "GfW320", "GfW480", "GfW720", "GfF10", "GfF15", "GfF24", "AuMp3", "AuM4a", "AuWav", "AuFlac", "AuOpus", "AuAac",
+            "CmMp4", "CmMkv", "MgH264", "MgHevc", "MgQHigh", "MgQMid", "MgQLow", "MgMp4", "MgMkv" };
 
         void RestoreOptions()
         {
@@ -208,6 +214,9 @@ namespace ClipKnife.App
             ShowInfo();
             Estimate();
             ShowFFmpegState();
+            ShowQueueCount();
+            ShowShellButton();
+            ShowThumbnailHint();
             Status("st_ready");
         }
 
@@ -219,11 +228,14 @@ namespace ClipKnife.App
             E<TextBlock>("Heading").Text = T_("nav_" + name.ToLowerInvariant());
             E<Border>("SourceCard").Visibility = name == "Merge" ? Visibility.Collapsed : Visibility.Visible;
             E<ScrollViewer>("Pages").ScrollToTop();
-            // The studio has its own export controls.
             var own = name == "Captions" ? Visibility.Collapsed : Visibility.Visible;
             E<StackPanel>("OutArea").Visibility = own;
             E<Button>("Go").Visibility = own;
+            E<Button>("Enqueue").Visibility = own;
+            E<Border>("PresetBar").Visibility = own;
             E<Button>("Reveal").Visibility = Visibility.Collapsed;
+            ListPresets(null);
+            UpdateThumbnails();
             SuggestOutput();
         }
 
@@ -233,7 +245,6 @@ namespace ClipKnife.App
             E<StackPanel>("CvEncode").Visibility = On("CvReencode") ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        // ---------- FFmpeg ----------
 
         void ShowFFmpegState()
         {
@@ -267,7 +278,6 @@ namespace ClipKnife.App
                 Post(() =>
                 {
                     foreach (var kv in found) gpu[kv.Key] = kv.Value;
-                    // AV1 needs a recent GPU (RX 7000 or newer), so hide it when unsupported.
                     E<RadioButton>("CmAv1").Visibility = gpu[Codec.Av1] ? Visibility.Visible : Visibility.Collapsed;
                     if (!gpu[Codec.Av1] && On("CmAv1")) E<RadioButton>("CmHevc").IsChecked = true;
                     ShowFFmpegState();
@@ -278,7 +288,6 @@ namespace ClipKnife.App
 
         const string DriverPage = "https://www.amd.com/en/support/download/drivers.html";
 
-        /// <summary>Asked only until the user declines once.</summary>
         void OfferDriver()
         {
             if (gpu[Codec.H264] || gpu[Codec.Hevc] || gpu[Codec.Av1] || running != null) return;
@@ -297,15 +306,14 @@ namespace ClipKnife.App
         void DownloadFFmpeg()
         {
             if (running != null || !Ask(T_("ff_ask"))) return;
-            RunInBackground(ctx => FFmpegSetup.Download(appDir, ctx), () => { Status("ff_done"); RefreshFFmpeg(); });
+            RunInBackground(ctx => FFmpegSetup.Download(appDir, ctx), () => { Status("ff_done"); RefreshFFmpeg(); LoadPending(); UpdateThumbnails(); });
         }
 
-        // ---------- Files ----------
 
         string[] PickFiles(bool many)
         {
             var d = new OpenFileDialog { Multiselect = many, Filter = "Video / Audio|*.mp4;*.mkv;*.mov;*.avi;*.webm;*.m4v;*.ts;*.wmv;*.flv;*.gif;*.mp3;*.m4a;*.wav|*.*|*.*" };
-            return d.ShowDialog(Window) == true ? d.FileNames : new string[0];
+            return Modal(() => d.ShowDialog(Window) == true ? d.FileNames : new string[0]);
         }
 
         MediaInfo Read(string path)
@@ -339,6 +347,8 @@ namespace ClipKnife.App
             ShowInfo();
             Estimate();
             SuggestOutput();
+            CloseThumbnails();
+            UpdateThumbnails();
             Status("st_loaded");
         }
 
@@ -355,25 +365,25 @@ namespace ClipKnife.App
             var first = tool == "Merge" ? (merge.Count > 0 ? merge[0] : null) : source;
             var box = E<TextBox>("OutPath");
             if (first == null) { box.Text = ""; return; }
-            string suffix, ext = ".mp4";
+            var job = JobSpec.Empty(tool == "Captions" ? "Adjust" : tool);
+            string ext = ".mp4";
             switch (tool)
             {
-                case "Compress": suffix = "_compressed"; break;
-                case "Vertical": suffix = "_9x16"; break;
-                case "Trim":
-                    suffix = "_trim";
-                    if (!On("TrPrecise")) ext = Path.GetExtension(first.Path);
-                    break;
-                case "Gif": suffix = ""; ext = ".gif"; break;
-                case "Audio": suffix = "_audio"; ext = On("AuWav") ? ".wav" : On("AuM4a") ? ".m4a" : ".mp3"; break;
-                case "Convert": suffix = "_converted"; ext = On("CvMkv") ? ".mkv" : On("CvMov") ? ".mov" : ".mp4"; break;
-                case "Adjust": suffix = "_adjusted"; break;
-                default: suffix = "_merged"; break;
+                case "Compress": if (On("CmMkv")) ext = ".mkv"; break;
+                case "Merge": if (On("MgMkv")) ext = ".mkv"; break;
+                case "Trim": if (!On("TrPrecise")) ext = Path.GetExtension(first.Path); break;
+                case "Gif": ext = ".gif"; break;
+                case "Audio": ext = AudioJob.Extension(SelectedAudio()); break;
+                case "Convert": ext = On("CvMkv") ? ".mkv" : On("CvMov") ? ".mov" : ".mp4"; break;
             }
-            string dir = Path.GetDirectoryName(first.Path), name = Path.GetFileNameWithoutExtension(first.Path) + suffix;
-            string result = Path.Combine(dir, name + ext);
-            for (int i = 2; File.Exists(result); i++) result = Path.Combine(dir, name + "_" + i + ext);
-            box.Text = result;
+            box.Text = Naming.Unique(first.Path, job.Suffix, ext, Queued);
+        }
+
+        AudioFormat SelectedAudio()
+        {
+            foreach (AudioFormat f in Enum.GetValues(typeof(AudioFormat)))
+                if (On("Au" + f)) return f;
+            return AudioFormat.Mp3;
         }
 
         void PickOutput()
@@ -391,7 +401,7 @@ namespace ClipKnife.App
                 }
                 catch (ArgumentException) { }
             }
-            if (d.ShowDialog(Window) == true) E<TextBox>("OutPath").Text = d.FileName;
+            if (Modal(() => d.ShowDialog(Window) == true)) E<TextBox>("OutPath").Text = d.FileName;
         }
 
         void AddToMerge(string[] files)
@@ -423,7 +433,6 @@ namespace ClipKnife.App
             RefreshMerge(j);
         }
 
-        // ---------- Options ----------
 
         Codec CodecOf(string prefix)
         {
@@ -440,6 +449,8 @@ namespace ClipKnife.App
             if (double.IsNaN(v) || double.IsInfinity(v)) throw new UserError("err_number");
             return v;
         }
+
+        double Optional(string name) { return Txt(name).Length == 0 ? 0 : Number(name); }
 
         double Time(string name)
         {
@@ -481,13 +492,12 @@ namespace ClipKnife.App
             };
         }
 
-        /// <summary>Builds the job for the selected tool, or returns null if the user backs out.</summary>
         Job BuildJob()
         {
             if (tool == "Merge")
             {
                 if (merge.Count < 2) throw new UserError("err_merge_count");
-                return new MergeJob { Sources = new List<MediaInfo>(merge), Codec = CodecOf("Mg"), Qp = Qp("Mg") };
+                return new MergeJob { Sources = new List<MediaInfo>(merge), Codec = CodecOf("Mg"), Qp = Qp("Mg"), Container = On("MgMkv") ? Container.Mkv : Container.Mp4 };
             }
             if (source == null) throw new UserError("err_no_file");
             if (tool != "Audio" && !source.HasVideo) throw new UserError("err_need_video");
@@ -499,40 +509,27 @@ namespace ClipKnife.App
                     var codec = CodecOf("Cm");
                     if (CompressJob.MakePlan(source, max, codec, On("CmScale")).VideoKbps < CompressJob.MinKbps) throw new UserError("err_too_small");
                     if (max >= source.Bytes && !Ask(T_("ask_smaller"))) return null;
-                    return new CompressJob { Source = source, MaxBytes = max, Codec = codec, AutoScale = On("CmScale") };
+                    return new CompressJob { Source = source, MaxBytes = max, Codec = codec, AutoScale = On("CmScale"), Container = On("CmMkv") ? Container.Mkv : Container.Mp4 };
                 case "Vertical": return Vertical();
                 case "Trim": return new TrimJob { Source = source, Start = Time("TrStart"), End = Time("TrEnd"), Precise = On("TrPrecise"), Codec = CodecOf("Tr"), Qp = Qp("Tr") };
                 case "Gif": return new GifJob { Source = source, Start = Time("GfStart"), Length = Number("GfLength"),
                     Width = On("GfW320") ? 320 : On("GfW720") ? 720 : 480, Fps = On("GfF10") ? 10 : On("GfF24") ? 24 : 15 };
-                case "Audio": return new AudioJob { Source = source, Normalize = On("AuNorm"),
-                    Format = On("AuWav") ? AudioFormat.Wav : On("AuM4a") ? AudioFormat.M4a : AudioFormat.Mp3 };
+                case "Audio": return new AudioJob { Source = source, Normalize = On("AuNorm"), Format = SelectedAudio() };
                 case "Convert": return new ConvertJob { Source = source, Remux = On("CvRemux"), Codec = CodecOf("Cv"), Qp = Qp("Cv"),
+                    Extension = On("CvMkv") ? ".mkv" : On("CvMov") ? ".mov" : ".mp4",
                     MaxShortSide = On("CvR1080") ? 1080 : On("CvR720") ? 720 : On("CvR480") ? 480 : 0,
                     MaxFps = On("CvF60") ? 60 : On("CvF30") ? 30 : 0 };
                 default: return new AdjustJob { Source = source, Speed = Number("AdSpeed"), Mirror = On("AdMirror"), Mute = On("AdMute"), Normalize = On("AdNorm"),
                     Rotate = On("AdRotR") ? Turn.Right : On("AdRotL") ? Turn.Left : On("AdRot180") ? Turn.Half : Turn.None,
-                    Codec = CodecOf("Ad"), Qp = Qp("Ad") };
+                    FadeIn = Optional("AdFadeIn"), FadeOut = Optional("AdFadeOut"), Codec = CodecOf("Ad"), Qp = Qp("Ad") };
             }
         }
 
-        /// <summary>True when the job will use the GPU, so an unsupported codec can be reported early.</summary>
         bool CodecSupported(Job job)
         {
-            Codec? c = null;
-            if (job is CompressJob) c = ((CompressJob)job).Codec;
-            else if (job is VerticalJob) c = ((VerticalJob)job).Codec;
-            else if (job is MergeJob) c = ((MergeJob)job).Codec;
-            else if (job is TrimJob && ((TrimJob)job).Precise) c = ((TrimJob)job).Codec;
-            else if (job is ConvertJob && !((ConvertJob)job).Remux) c = ((ConvertJob)job).Codec;
-            else if (job is AdjustJob)
-            {
-                var a = (AdjustJob)job;
-                if (a.Mirror || a.Rotate != Turn.None || Math.Abs(a.Speed - 1) > 0.001) c = a.Codec;
-            }
+            Codec? c = job.EncodingCodec;
             return c == null || !gpu.ContainsKey(c.Value) || gpu[c.Value];
         }
-
-        // ---------- Caption studio ----------
 
         void OpenStudio()
         {
@@ -561,7 +558,6 @@ namespace ClipKnife.App
 
         string studioVideo;
 
-        /// <summary>Opens Edge as a chromeless window, falling back to the default browser.</summary>
         static void OpenAppWindow(string url)
         {
             var edge = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe", "", null) as string;
@@ -569,7 +565,6 @@ namespace ClipKnife.App
             else Process.Start(url);
         }
 
-        // ---------- Updates ----------
 
         static string ExePath { get { return Assembly.GetExecutingAssembly().Location; } }
 
@@ -579,7 +574,6 @@ namespace ClipKnife.App
             if (settings.Get("auto_update", "1") != "1") return;
             Task.Factory.StartNew(() =>
             {
-                // Being offline or rate limited must never disturb the user.
                 try
                 {
                     var found = Updater.Check(BuildInfo.Repository, BuildInfo.Version);
@@ -596,21 +590,22 @@ namespace ClipKnife.App
             });
         }
 
-        /// <summary>
-        /// Asks for consent as soon as a new version is found, waiting while the app is busy.
-        /// A declined version is not offered again; the sidebar button stays available.
-        /// </summary>
         void OfferUpdate()
         {
             if (settings.Get("skipped_update", "") == update.Version.ToString()) return;
+            WhenIdle(ApplyUpdate);
+        }
+
+        void WhenIdle(Action action)
+        {
             if (running != null || asking || (studio != null && studio.Exporting))
             {
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                timer.Tick += (s, e) => { timer.Stop(); OfferUpdate(); };
+                timer.Tick += (s, e) => { timer.Stop(); WhenIdle(action); };
                 timer.Start();
                 return;
             }
-            ApplyUpdate();
+            action();
         }
 
         void ApplyUpdate()
@@ -631,52 +626,76 @@ namespace ClipKnife.App
             });
         }
 
-        // ---------- Running ----------
 
         Task worker;
+        string prefix = "";
+
+        Job Prepare()
+        {
+            var job = BuildJob();
+            if (job == null) return null;
+            if (!CodecSupported(job)) throw new UserError("err_encoder");
+            string output = Txt("OutPath").Trim('"');
+            if (output.Length == 0) throw new UserError("err_no_output");
+            string ext = job.ForcedExtension;
+            if (ext != null && !output.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) output += ext;
+            else if (!Path.HasExtension(output)) output += job.SuggestedExtension;
+            output = Path.GetFullPath(output);
+            if ((File.Exists(output) || Queued(output)) && !Ask(T_("ask_overwrite", output))) return null;
+            E<TextBox>("OutPath").Text = output;
+            job.Output = output;
+            SaveOptions();
+            return job;
+        }
 
         void Start()
         {
             if (running != null || !EnsureFFmpeg()) return;
-            try
+            Guard(() =>
             {
-                var job = BuildJob();
-                if (job == null) return;
-                if (!CodecSupported(job)) throw new UserError("err_encoder");
-                string output = Txt("OutPath").Trim('"');
-                if (output.Length == 0) throw new UserError("err_no_output");
-                string ext = DefaultExtension(job);
-                if (ext != null && !output.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) output += ext;
-                else if (!Path.HasExtension(output)) output += ".mp4";
-                output = Path.GetFullPath(output);
-                if (File.Exists(output) && !Ask(T_("ask_overwrite", output))) return;
-                E<TextBox>("OutPath").Text = output;
-                job.FFmpeg = ff.FFmpeg;
-                job.Output = output;
-                job.Enc = encoders;
-                SaveOptions();
-                JobResult result = null;
-                RunInBackground(ctx => result = job.Execute(ctx), () =>
-                {
-                    lastOutput = output;
-                    string size = Fmt.Size(result.Bytes);
-                    if (result.ScaledHeight > 0) size += " (" + T_("st_scaled", result.ScaledHeight) + ")";
-                    Status("st_done", size, output);
-                    E<ProgressBar>("Bar").Value = 100;
-                    E<Button>("Reveal").Visibility = Visibility.Visible;
-                });
-            }
-            catch (UserError ex) { Fail(ex.Message); }
-            catch (Exception ex) { Fail("err_generic"); MessageBox.Show(Window, ex.Message, "ClipKnife"); }
+                var job = Prepare();
+                if (job != null) RunJob(job, false, null, null);
+            });
         }
 
-        /// <summary>Extension forced by the tool, or null when any container is acceptable.</summary>
-        static string DefaultExtension(Job job)
+        void Guard(Action action)
         {
-            if (job is GifJob) return ".gif";
-            if (job is AudioJob) { var f = ((AudioJob)job).Format; return f == AudioFormat.Mp3 ? ".mp3" : f == AudioFormat.M4a ? ".m4a" : ".wav"; }
-            if (job is CompressJob || job is VerticalJob || job is MergeJob) return ".mp4";
-            return null;
+            try { action(); }
+            catch (UserError ex) { Fail(ex.Message); }
+            catch (Exception ex) { Fail("err_generic"); Show(ex.Message, MessageBoxImage.Error); }
+        }
+
+        void RunJob(Job job, bool quiet, Action succeeded, Action<bool> failed)
+        {
+            job.FFmpeg = ff.FFmpeg;
+            job.Enc = encoders;
+            var spec = job.ToSpec();
+            var clock = Stopwatch.StartNew();
+            JobResult result = null;
+            RunInBackground(ctx => result = job.Execute(ctx), () =>
+            {
+                history.Add(spec, result.Bytes, clock.Elapsed.TotalSeconds, true, null);
+                lastOutput = job.Output;
+                string size = Fmt.Size(result.Bytes);
+                if (result.ScaledHeight > 0) size += " (" + T_("st_scaled", result.ScaledHeight) + ")";
+                Status("st_done", size, job.Output);
+                E<ProgressBar>("Bar").Value = 100;
+                E<Button>("Reveal").Visibility = Visibility.Visible;
+                if (succeeded != null) succeeded();
+            }, (error, cancelled) =>
+            {
+                history.Add(spec, 0, clock.Elapsed.TotalSeconds, false, cancelled ? T_("st_cancelled") : Describe(error));
+                if (failed != null) failed(cancelled);
+            }, quiet);
+        }
+
+        static string Describe(Exception error)
+        {
+            var known = error as UserError;
+            string text = known != null ? T_(known.Message) : T_("err_generic");
+            string detail = known != null ? known.Detail : error.Message;
+            if (detail.Length > 1500) detail = detail.Substring(detail.Length - 1500);
+            return detail.Length > 0 ? text + "\n\n" + detail : text;
         }
 
         void Preview()
@@ -702,17 +721,23 @@ namespace ClipKnife.App
             catch (UserError ex) { Fail(ex.Message); }
         }
 
-        void RunInBackground(Action<JobContext> work, Action done)
+        void RunInBackground(Action<JobContext> work, Action done, Action<Exception, bool> failed = null, bool quiet = false)
         {
             var ctx = new JobContext();
-            ctx.Progress = (pct, label) => Post(() =>
+            ctx.Progress = (pct, label) =>
             {
-                if (running != ctx) return;
-                var parts = label.Split('|');
-                string text = parts.Length > 1 ? T_(parts[0], parts[1]) : T_(parts[0]);
-                E<ProgressBar>("Bar").Value = pct;
-                Status("{0}", text + " · " + (int)pct + "%");
-            });
+                string left = ctx.TimeLeft;
+                Post(() =>
+                {
+                    if (running != ctx) return;
+                    var parts = label.Split('|');
+                    string text = prefix + (parts.Length > 1 ? T_(parts[0], parts[1]) : T_(parts[0]));
+                    text += " · " + (int)pct + "%";
+                    if (left != null) text += " · " + T_("eta_left", left);
+                    E<ProgressBar>("Bar").Value = pct;
+                    Status("{0}", text);
+                });
+            };
             running = ctx;
             Busy(true);
             worker = Task.Factory.StartNew(() =>
@@ -724,17 +749,13 @@ namespace ClipKnife.App
                     running = null;
                     Busy(false);
                     E<ProgressBar>("Bar").Value = 0;
-                    if (error == null) done();
-                    else if (ctx.Cancelled) Status("st_cancelled");
-                    else
-                    {
-                        var known = error as UserError;
-                        string key = known != null ? known.Message : "err_generic";
-                        string detail = known != null ? known.Detail : error.Message;
-                        Fail(key);
-                        if (detail.Length > 1500) detail = detail.Substring(detail.Length - 1500);
-                        MessageBox.Show(Window, T_(key) + (detail.Length > 0 ? "\n\n" + detail : ""), "ClipKnife", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
+                    if (error == null) { done(); return; }
+                    bool cancelled = ctx.Cancelled;
+                    var known = error as UserError;
+                    if (cancelled) Status("st_cancelled");
+                    else Fail(known != null ? known.Message : "err_generic");
+                    if (failed != null) failed(error, cancelled);
+                    if (!cancelled && !quiet) Show(Describe(error), MessageBoxImage.Error);
                 });
             }, TaskCreationOptions.LongRunning);
         }
@@ -748,6 +769,8 @@ namespace ClipKnife.App
             E<StackPanel>("OutArea").IsEnabled = !busy;
             E<StackPanel>("NavPanel").IsEnabled = !busy;
             E<Button>("Go").IsEnabled = !busy;
+            E<Button>("Enqueue").IsEnabled = !busy;
+            E<Button>("ShellButton").IsEnabled = !busy;
             E<Button>("FfDownload").IsEnabled = !busy;
             E<Button>("UpdateButton").IsEnabled = !busy;
             E<Button>("Stop").Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -770,9 +793,19 @@ namespace ClipKnife.App
 
         bool Ask(string text)
         {
+            return Modal(() => MessageBox.Show(Window, text, "ClipKnife", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+        }
+
+        void Show(string text, MessageBoxImage icon)
+        {
+            Modal(() => MessageBox.Show(Window, text, "ClipKnife", MessageBoxButton.OK, icon));
+        }
+
+        T Modal<T>(Func<T> show)
+        {
             bool before = asking;
             asking = true;
-            try { return MessageBox.Show(Window, text, "ClipKnife", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes; }
+            try { return show(); }
             finally { asking = before; }
         }
     }

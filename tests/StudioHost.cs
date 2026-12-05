@@ -3,7 +3,6 @@ using System.IO;
 using System.Threading;
 using ClipKnife.Core;
 
-/// <summary>Serves the caption studio with a software encoder, for the browser test (tests/studio_test.py).</summary>
 static class StudioHost
 {
     static void Main(string[] args)

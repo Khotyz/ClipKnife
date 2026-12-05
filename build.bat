@@ -1,5 +1,4 @@
 @echo off
-rem Builds ClipKnife.exe using the C# compiler that ships with Windows. No SDK needed.
 setlocal
 cd /d "%~dp0"
 set FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
@@ -20,4 +19,12 @@ if errorlevel 1 (
   if not defined CI pause
   exit /b 1
 )
-echo Built dist\ClipKnife.exe
+"%FW%\csc.exe" /nologo /target:exe /optimize+ /utf8output /codepage:65001 /out:dist\ClipKnife.Cli.exe ^
+ /win32icon:assets\logo.ico ^
+ /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
+ src\Core\*.cs src\Cli\Program.cs
+if errorlevel 1 (
+  if not defined CI pause
+  exit /b 1
+)
+echo Built dist\ClipKnife.exe and dist\ClipKnife.Cli.exe
