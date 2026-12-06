@@ -25,6 +25,7 @@ namespace ClipKnife.Core
                 case "Compress": return new CompressJob();
                 case "Vertical": return new VerticalJob();
                 case "Trim": return new TrimJob();
+                case "Crop": return new CropJob();
                 case "Gif": return new GifJob();
                 case "Audio": return new AudioJob();
                 case "Convert": return new ConvertJob();

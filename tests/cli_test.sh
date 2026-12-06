@@ -58,6 +58,12 @@ check "vertical" exits 0 vertical -i "$src" -o "$data/v.mp4" --zoom 1.2 --offset
 check "vertical size" is "$data/v.mp4" "(m['width'], m['height'])" "(1080, 1920)"
 check "trim" exits 0 trim -i "$src" -o "$data/t.mp4" --start 0:01 --end 3 --precise --software --quiet
 check "trim length" is "$data/t.mp4" "abs(m['duration']-2)<0.2" True
+check "crop" exits 0 crop -i "$src" -o "$data/cr.mp4" --x 20 --y 10 --width 300 --height 200 --software --quiet
+check "crop size" is "$data/cr.mp4" "(m['width'], m['height'])" "(300, 200)"
+check "crop aspect" exits 0 crop -i "$src" -o "$data/cr2.mp4" --aspect 1:1 --software --quiet
+check "crop aspect size" is "$data/cr2.mp4" "m['width'] == m['height']" True
+check "crop needs area" exits 1 crop -i "$src" --software
+check "crop outside" exits 1 crop -i "$src" --x 600 --width 300 --height 200 --software
 check "gif" exits 0 gif -i "$src" -o "$data/g" --start 1 --end 2 --width 320 --software --quiet
 check "gif written" is "$data/g.gif" "m['width']" 320
 for f in mp3 m4a wav flac opus aac; do

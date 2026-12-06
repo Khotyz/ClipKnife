@@ -44,16 +44,21 @@ namespace ClipKnife.Core
             new ShellVerb { Name = "Convert", Key = "ClipKnife.Convert", Tool = "convert", Label = "shell_convert",
                 Clsid = "723FBE2B-DAB3-40F8-A41D-0CD6CE6036FB" },
             new ShellVerb { Name = "Audio", Key = "ClipKnife.Audio", Tool = "audio", Label = "shell_audio",
-                Clsid = "7090B38C-072D-4D1F-9BCF-920680C1E01F" }
+                Clsid = "7090B38C-072D-4D1F-9BCF-920680C1E01F" },
+            new ShellVerb { Name = "Crop", Key = "ClipKnife.Crop", Tool = "crop", Label = "shell_crop",
+                Clsid = "C8F0A7D2-5B1E-4C39-9A64-2E7D13B8F5A6" }
         };
 
         public static string Command(string exe, string tool) { return "\"" + exe + "\" \"%1\" --tool " + tool; }
     }
 
+    public enum PackageState { Unknown, Missing, Current, Outdated }
+
     public static class ShellPackage
     {
         public const string Name = "Khotyz.ClipKnife.Shell";
-        public const string Version = "1.0.0.0";
+        public const string Version = "1.1.0.0";
+        public const string Clsid = "31B3ABA0-D95C-41F2-9079-57A1EF0CD34E";
         public const string Library = "ClipKnife.Shell.dll";
         public const string Package = "ClipKnife.Shell.msix";
 
@@ -68,21 +73,34 @@ namespace ClipKnife.Core
             return result.Append('\'').ToString();
         }
 
+        public static string ReleaseScript()
+        {
+            return "Get-Process dllhost -ErrorAction SilentlyContinue | ForEach-Object { try { if ($_.Modules | Where-Object { $_.ModuleName -eq " + Quoted(Library) +
+                " }) { $_.Kill(); $_.WaitForExit(5000) | Out-Null } } catch { } }; ";
+        }
+
         public static string AddScript(string folder, string log)
         {
-            return "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; try { Add-AppxPackage -Path " +
+            return "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; try { " + ReleaseScript() + "Get-AppxPackage -Name " + Quoted(Name) +
+                " | Remove-AppxPackage; Add-AppxPackage -Path " +
                 Quoted(folder + "\\" + Package) + " -ExternalLocation " + Quoted(folder) +
                 " -AllowUnsigned } catch { Set-Content -LiteralPath " + Quoted(log) + " -Value $_.Exception.Message -Encoding UTF8; exit 1 }";
         }
 
+        public static PackageState State(int code)
+        {
+            return code == 0 ? PackageState.Current : code == 3 ? PackageState.Missing : code == 4 ? PackageState.Outdated : PackageState.Unknown;
+        }
+
         public static string QueryScript()
         {
-            return "$ProgressPreference = 'SilentlyContinue'; if (Get-AppxPackage -Name " + Quoted(Name) + ") { exit 0 } else { exit 3 }";
+            return "$ProgressPreference = 'SilentlyContinue'; $package = Get-AppxPackage -Name " + Quoted(Name) +
+                "; if (-not $package) { exit 3 }; if ($package.Version -ne " + Quoted(Version) + ") { exit 4 }; exit 0";
         }
 
         public static string RemoveScript()
         {
-            return "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; Get-AppxPackage -Name " + Quoted(Name) + " | Remove-AppxPackage";
+            return "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; " + ReleaseScript() + "Get-AppxPackage -Name " + Quoted(Name) + " | Remove-AppxPackage";
         }
 
         public static string Arguments(string script)

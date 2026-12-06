@@ -42,7 +42,7 @@ jobs:
           $package = Get-AppxPackage -Name Khotyz.ClipKnife.Shell
           if (-not $package) { throw 'The package was not registered' }
           try {
-            [Activator]::CreateInstance([Type]::GetTypeFromCLSID([Guid]'9D75D5C3-2B61-48A2-A719-12AC88ABE9D1')) | Out-Null
+            [Activator]::CreateInstance([Type]::GetTypeFromCLSID([Guid]'31B3ABA0-D95C-41F2-9079-57A1EF0CD34E')) | Out-Null
             Write-Host 'The menu command can be activated'
           } catch {
             Write-Host "::warning::Activation failed on this runner: $_"

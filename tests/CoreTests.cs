@@ -52,6 +52,16 @@ static class CoreTests
         Check("snapshot", File.Exists(Path.Combine(dir, "snap.png")));
         Check("trim fast", Run("trim", new TrimJob { Source = m, Start = 0, End = 3 }, "t.mp4").Duration < 4);
         Check("trim precise", Math.Abs(Run("trimp", new TrimJob { Source = m, Start = 2, End = 5, Precise = true }, "tp.mp4").Duration - 3) < 0.2);
+        var cr = Run("crop", new CropJob { Source = m, Box = new CropBox(100, 50, 640, 360), Codec = Codec.H264 }, "cr.mp4");
+        Check("crop size", cr.Width == 640 && cr.Height == 360 && cr.HasAudio);
+        var odd = new CropBox(101, 51, 301, 201).Aligned();
+        Check("crop aligned", odd.X == 100 && odd.Y == 50 && odd.Width == 300 && odd.Height == 200);
+        var wide = CropBox.Centered(1280, 720, 1);
+        Check("crop ratio", wide.Width == 720 && wide.Height == 720 && wide.X == 280);
+        var drag = new CropBox(100, 100, 400, 300).Resized(1, 1, 200, 10, 1, 1280, 720);
+        Check("crop resize keeps ratio", drag.Width == drag.Height && drag.X == 100 && drag.Y == 100 && drag.X + drag.Width <= 1280);
+        Check("crop move clamps", new CropBox(100, 100, 400, 300).Moved(5000, -5000, 1280, 720).Y == 0);
+        Check("crop outside", !new CropBox(1000, 0, 640, 360).Fits(1280, 720));
         Check("gif", Run("gif", new GifJob { Source = m, Length = 2 }, "g.gif").Width == 480);
         foreach (AudioFormat f in Enum.GetValues(typeof(AudioFormat)))
             Check("audio " + f, Run("audio", new AudioJob { Source = m, Format = f, Normalize = f == AudioFormat.Mp3 }, "a." + f.ToString().ToLower()).HasAudio);
@@ -81,6 +91,7 @@ static class CoreTests
             new CompressJob { Source = m, MaxBytes = 20971520, Codec = Codec.Av1, AutoScale = false, Container = Container.Mkv },
             new VerticalJob { Source = m, Zoom = 1.35, OffsetX = -7, Blur = 3, BlackBackground = true, Qp = 24 },
             new TrimJob { Source = m, Start = 1.25, End = 4, Precise = true, Codec = Codec.Hevc },
+            new CropJob { Source = m, Box = new CropBox(10, 20, 400, 300), Container = Container.Mkv, Qp = 25 },
             new GifJob { Source = m, Start = 1, Length = 2.5, Width = 320, Fps = 24 },
             new AudioJob { Source = m, Format = AudioFormat.Opus, Normalize = true },
             new ConvertJob { Source = m, Remux = false, MaxShortSide = 720, MaxFps = 30 },
@@ -138,11 +149,12 @@ static class CoreTests
         var xml = new System.Xml.XmlDocument();
         xml.LoadXml(manifest);
         bool wired = manifest.Contains("Name=\"" + ShellPackage.Name + "\"") && manifest.Contains("Version=\"" + ShellPackage.Version + "\"");
+        wired = wired && manifest.Split(new[] { ShellPackage.Clsid }, StringSplitOptions.None).Length == 3
+            && native.ToUpperInvariant().Contains("0X" + new Guid(ShellPackage.Clsid).ToString("N").Substring(0, 8).ToUpperInvariant());
         foreach (var verb in ShellVerbs.All)
         {
             var g = new Guid(verb.Clsid).ToString("N");
-            wired = wired && manifest.Split(new[] { verb.Clsid }, StringSplitOptions.None).Length == 3
-                && native.ToUpperInvariant().Replace("0X", "0x").Contains("0x" + g.Substring(0, 8).ToUpperInvariant())
+            wired = wired && native.ToUpperInvariant().Contains("0X" + g.Substring(0, 8).ToUpperInvariant())
                 && native.Contains("L\"" + verb.Name + "\", L\"" + verb.Tool + "\"");
         }
         Check("Windows 11 menu ids match", wired);

@@ -13,10 +13,10 @@ namespace ClipKnife.Core
             return t;
         }
 
-        public static bool Render(string ffmpeg, string source, double at, string png)
+        public static bool Render(string ffmpeg, string source, double at, string png, int width = 192)
         {
             var r = Proc.Run(ffmpeg, new[] { "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-ss", Fmt.N(at), "-i", source,
-                "-map", "0:V:0", "-frames:v", "1", "-vf", "scale=192:108:force_original_aspect_ratio=decrease", "-update", "1", png }, 30000);
+                "-map", "0:V:0", "-frames:v", "1", "-vf", "scale=" + width + ":-2", "-update", "1", png }, 30000);
             return r.Code == 0 && File.Exists(png);
         }
     }

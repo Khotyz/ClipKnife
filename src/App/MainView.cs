@@ -22,7 +22,7 @@ namespace ClipKnife.App
     public partial class MainView
     {
         public readonly Window Window;
-        static readonly string[] Tools = { "Captions", "Compress", "Vertical", "Trim", "Gif", "Audio", "Convert", "Adjust", "Merge" };
+        static readonly string[] Tools = { "Captions", "Compress", "Vertical", "Trim", "Gif", "Audio", "Convert", "Adjust", "Merge", "Crop" };
 
         readonly string appDir = AppDomain.CurrentDomain.BaseDirectory;
         readonly Settings settings;
@@ -124,6 +124,8 @@ namespace ClipKnife.App
                 E<RadioButton>(n).Checked += (s, e) => SuggestOutput();
             Toggles();
             WireExtras();
+            WireCrop();
+            foreach (var n in new[] { "CrMp4", "CrMkv" }) E<RadioButton>(n).Checked += (s, e) => SuggestOutput();
 
             Click("MgAdd", () => AddToMerge(PickFiles(true)));
             Click("MgRemove", () => { int i = E<ListBox>("MgList").SelectedIndex; if (i >= 0) { merge.RemoveAt(i); RefreshMerge(i); } });
@@ -167,7 +169,8 @@ namespace ClipKnife.App
         static readonly string[] Remembered = { "CmSize", "CmMB", "CmGB", "CmH264", "CmHevc", "CmAv1", "CmScale",
             "VtZoom", "VtX", "VtY", "VtBlur", "VtBlurBg", "VtBlackBg", "VtH264", "VtHevc", "VtQHigh", "VtQMid", "VtQLow",
             "GfW320", "GfW480", "GfW720", "GfF10", "GfF15", "GfF24", "AuMp3", "AuM4a", "AuWav", "AuFlac", "AuOpus", "AuAac",
-            "CmMp4", "CmMkv", "MgH264", "MgHevc", "MgQHigh", "MgQMid", "MgQLow", "MgMp4", "MgMkv" };
+            "CmMp4", "CmMkv", "MgH264", "MgHevc", "MgQHigh", "MgQMid", "MgQLow", "MgMp4", "MgMkv",
+            "CrH264", "CrHevc", "CrQHigh", "CrQMid", "CrQLow", "CrMp4", "CrMkv" };
 
         void RestoreOptions()
         {
@@ -217,6 +220,7 @@ namespace ClipKnife.App
             ShowQueueCount();
             ShowShellButton();
             ShowThumbnailHint();
+            DrawCrop();
             Status("st_ready");
         }
 
@@ -237,6 +241,7 @@ namespace ClipKnife.App
             ListPresets(null);
             UpdateThumbnails();
             SuggestOutput();
+            ShowCrop();
         }
 
         void Toggles()
@@ -349,6 +354,8 @@ namespace ClipKnife.App
             SuggestOutput();
             CloseThumbnails();
             UpdateThumbnails();
+            ResetCrop();
+            ShowCrop();
             Status("st_loaded");
         }
 
@@ -372,6 +379,7 @@ namespace ClipKnife.App
                 case "Compress": if (On("CmMkv")) ext = ".mkv"; break;
                 case "Merge": if (On("MgMkv")) ext = ".mkv"; break;
                 case "Trim": if (!On("TrPrecise")) ext = Path.GetExtension(first.Path); break;
+                case "Crop": if (On("CrMkv")) ext = ".mkv"; break;
                 case "Gif": ext = ".gif"; break;
                 case "Audio": ext = AudioJob.Extension(SelectedAudio()); break;
                 case "Convert": ext = On("CvMkv") ? ".mkv" : On("CvMov") ? ".mov" : ".mp4"; break;
@@ -511,6 +519,7 @@ namespace ClipKnife.App
                     if (max >= source.Bytes && !Ask(T_("ask_smaller"))) return null;
                     return new CompressJob { Source = source, MaxBytes = max, Codec = codec, AutoScale = On("CmScale"), Container = On("CmMkv") ? Container.Mkv : Container.Mp4 };
                 case "Vertical": return Vertical();
+                case "Crop": return Crop();
                 case "Trim": return new TrimJob { Source = source, Start = Time("TrStart"), End = Time("TrEnd"), Precise = On("TrPrecise"), Codec = CodecOf("Tr"), Qp = Qp("Tr") };
                 case "Gif": return new GifJob { Source = source, Start = Time("GfStart"), Length = Number("GfLength"),
                     Width = On("GfW320") ? 320 : On("GfW720") ? 720 : 480, Fps = On("GfF10") ? 10 : On("GfF24") ? 24 : 15 };

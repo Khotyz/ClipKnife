@@ -22,7 +22,7 @@ namespace ClipKnife.Cli
 
         static readonly Dictionary<string, string> tools = new Dictionary<string, string>
         {
-            { "compress", "Compress" }, { "vertical", "Vertical" }, { "trim", "Trim" }, { "gif", "Gif" },
+            { "compress", "Compress" }, { "vertical", "Vertical" }, { "trim", "Trim" }, { "crop", "Crop" }, { "gif", "Gif" },
             { "audio", "Audio" }, { "convert", "Convert" }, { "adjust", "Adjust" }, { "merge", "Merge" }
         };
 
@@ -31,6 +31,7 @@ namespace ClipKnife.Cli
             { "compress", "max-size unit codec container no-autoscale" },
             { "vertical", "zoom offset-x offset-y blur black sample codec qp" },
             { "trim", "start end precise codec qp" },
+            { "crop", "x y width height aspect codec qp container" },
             { "gif", "start end length width fps" },
             { "audio", "format normalize" },
             { "convert", "container reencode codec qp max-res max-fps" },
@@ -154,6 +155,7 @@ namespace ClipKnife.Cli
             }
             var flags = args.Flags;
             bool hasContainer = allowed[command].Contains("container");
+            if (command == "crop" && !flags.ContainsKey("aspect") && !flags.ContainsKey("width") && !flags.ContainsKey("height")) throw new UserError("err_option", "--width --height --aspect");
             if (hasContainer && args.Output != null)
             {
                 string ext = Path.GetExtension(args.Output).TrimStart('.').ToLowerInvariant();

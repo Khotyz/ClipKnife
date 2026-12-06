@@ -44,7 +44,7 @@ namespace ClipKnife.App
             get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); }
         }
 
-        public static void Install(string exe)
+        public static void Install(string exe, JobContext ctx)
         {
             string folder = Path.Combine(Root, ShellPackage.Version);
             string log = Path.Combine(folder, "error.txt");
@@ -55,39 +55,44 @@ namespace ClipKnife.App
             Extract("logo.png", folder);
             Keep(Path.Combine(folder, "ClipKnife.exe"), () => File.Copy(exe, Path.Combine(folder, "ClipKnife.exe"), true));
 
-            if (Registered() == true) Run(ShellPackage.RemoveScript());
-            int code = Elevated(ShellPackage.AddScript(folder, log));
-            if (code != 0 || Registered() == false)
+            int code = Elevated(ShellPackage.AddScript(folder, log), ctx);
+            var state = State();
+            if (code != 0 || state == PackageState.Missing || state == PackageState.Outdated)
                 throw new UserError("err_shell_register", File.Exists(log) ? File.ReadAllText(log, Encoding.UTF8).Trim() : "");
+            foreach (var old in Directory.GetDirectories(Root))
+            {
+                if (string.Equals(Path.GetFileName(old), ShellPackage.Version, StringComparison.OrdinalIgnoreCase)) continue;
+                try { Directory.Delete(old, true); }
+                catch (Exception) { }
+            }
         }
 
-        public static void Remove()
+        public static void Remove(JobContext ctx)
         {
-            Run(ShellPackage.RemoveScript());
-            if (Registered() == true) Elevated(ShellPackage.RemoveScript());
-            if (Registered() == true) throw new UserError("err_shell");
+            if (Installed()) Elevated(ShellPackage.RemoveScript(), ctx);
+            if (Installed()) throw new UserError("err_shell");
             try { if (Directory.Exists(Root)) Directory.Delete(Root, true); }
             catch (Exception) { }
         }
 
-        public static bool? Registered()
+        public static PackageState State()
         {
-            try
-            {
-                int code = Run(ShellPackage.QueryScript()).Code;
-                if (code == 0) return true;
-                if (code == 3) return false;
-            }
-            catch (Exception) { }
-            return null;
+            try { return ShellPackage.State(Run(ShellPackage.QueryScript()).Code); }
+            catch (Exception) { return PackageState.Unknown; }
+        }
+
+        static bool Installed()
+        {
+            var state = State();
+            return state == PackageState.Current || state == PackageState.Outdated;
         }
 
         static ProcResult Run(string script)
         {
-            return Proc.Run(PowerShell, new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) }, 90000);
+            return Proc.Run(PowerShell, new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) }, 30000);
         }
 
-        static int Elevated(string script)
+        static int Elevated(string script, JobContext ctx)
         {
             var start = new ProcessStartInfo(PowerShell, ShellPackage.Arguments(script))
             {
@@ -97,7 +102,11 @@ namespace ClipKnife.App
             {
                 using (var process = Process.Start(start))
                 {
-                    if (!process.WaitForExit(180000)) throw new UserError("err_shell_register");
+                    for (int waited = 0; !process.WaitForExit(300); waited += 300)
+                    {
+                        ctx.ThrowIfCancelled();
+                        if (waited >= 150000) throw new UserError("err_shell_register");
+                    }
                     return process.ExitCode;
                 }
             }

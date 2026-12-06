@@ -14,12 +14,17 @@ struct Verb
     const wchar_t* tool;
 };
 
+static const CLSID Root = { 0x31B3ABA0, 0xD95C, 0x41F2, { 0x90, 0x79, 0x57, 0xA1, 0xEF, 0x0C, 0xD3, 0x4E } };
+
 static const Verb verbs[] =
 {
     { { 0x9D75D5C3, 0x2B61, 0x48A2, { 0xA7, 0x19, 0x12, 0xAC, 0x88, 0xAB, 0xE9, 0xD1 } }, L"Compress", L"compress" },
     { { 0x723FBE2B, 0xDAB3, 0x40F8, { 0xA4, 0x1D, 0x0C, 0xD6, 0xCE, 0x60, 0x36, 0xFB } }, L"Convert", L"convert" },
-    { { 0x7090B38C, 0x072D, 0x4D1F, { 0x9B, 0xCF, 0x92, 0x06, 0x80, 0xC1, 0xE0, 0x1F } }, L"Audio", L"audio" }
+    { { 0x7090B38C, 0x072D, 0x4D1F, { 0x9B, 0xCF, 0x92, 0x06, 0x80, 0xC1, 0xE0, 0x1F } }, L"Audio", L"audio" },
+    { { 0xC8F0A7D2, 0x5B1E, 0x4C39, { 0x9A, 0x64, 0x2E, 0x7D, 0x13, 0xB8, 0xF5, 0xA6 } }, L"Crop", L"crop" }
 };
+
+static const int Total = sizeof(verbs) / sizeof(verbs[0]);
 
 static std::wstring ReadText(const std::wstring& name)
 {
@@ -40,6 +45,14 @@ static std::wstring Application()
     std::wstring exe = ReadText(L"Exe");
     if (exe.empty() || GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) return std::wstring();
     return exe;
+}
+
+static HRESULT ApplicationIcon(LPWSTR* icon)
+{
+    *icon = NULL;
+    std::wstring exe = Application();
+    if (exe.empty()) return E_NOTIMPL;
+    return SHStrDupW((L"\"" + exe + L"\",0").c_str(), icon);
 }
 
 class Command : public IExplorerCommand
@@ -79,13 +92,7 @@ public:
         return SHStrDupW(text.c_str(), title);
     }
 
-    IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* icon)
-    {
-        *icon = NULL;
-        std::wstring exe = Application();
-        if (exe.empty()) return E_NOTIMPL;
-        return SHStrDupW((L"\"" + exe + L"\",0").c_str(), icon);
-    }
+    IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* icon) { return ApplicationIcon(icon); }
 
     IFACEMETHODIMP GetToolTip(IShellItemArray*, LPWSTR* tip) { *tip = NULL; return E_NOTIMPL; }
 
@@ -140,13 +147,133 @@ private:
     }
 };
 
+class List : public IEnumExplorerCommand
+{
+    long references;
+    int position;
+
+public:
+    List(int start) : references(1), position(start) { InterlockedIncrement(&objects); }
+    virtual ~List() { InterlockedDecrement(&objects); }
+
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** result)
+    {
+        if (riid == IID_IUnknown || riid == IID_IEnumExplorerCommand)
+        {
+            *result = static_cast<IEnumExplorerCommand*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *result = NULL;
+        return E_NOINTERFACE;
+    }
+
+    IFACEMETHODIMP_(ULONG) AddRef() { return InterlockedIncrement(&references); }
+
+    IFACEMETHODIMP_(ULONG) Release()
+    {
+        long left = InterlockedDecrement(&references);
+        if (left == 0) delete this;
+        return left;
+    }
+
+    IFACEMETHODIMP Next(ULONG count, IExplorerCommand** commands, ULONG* fetched)
+    {
+        ULONG done = 0;
+        while (done < count && position < Total)
+        {
+            const Verb& verb = verbs[position++];
+            if (!Enabled(verb.name)) continue;
+            Command* command = new (std::nothrow) Command(verb);
+            if (command == NULL) return E_OUTOFMEMORY;
+            commands[done++] = command;
+        }
+        if (fetched != NULL) *fetched = done;
+        return done == count ? S_OK : S_FALSE;
+    }
+
+    IFACEMETHODIMP Skip(ULONG count)
+    {
+        while (count > 0 && position < Total)
+            if (Enabled(verbs[position++].name)) count--;
+        return count == 0 ? S_OK : S_FALSE;
+    }
+
+    IFACEMETHODIMP Reset()
+    {
+        position = 0;
+        return S_OK;
+    }
+
+    IFACEMETHODIMP Clone(IEnumExplorerCommand** copy)
+    {
+        *copy = new (std::nothrow) List(position);
+        return *copy == NULL ? E_OUTOFMEMORY : S_OK;
+    }
+};
+
+class Menu : public IExplorerCommand
+{
+    long references;
+
+public:
+    Menu() : references(1) { InterlockedIncrement(&objects); }
+    virtual ~Menu() { InterlockedDecrement(&objects); }
+
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** result)
+    {
+        if (riid == IID_IUnknown || riid == IID_IExplorerCommand)
+        {
+            *result = static_cast<IExplorerCommand*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *result = NULL;
+        return E_NOINTERFACE;
+    }
+
+    IFACEMETHODIMP_(ULONG) AddRef() { return InterlockedIncrement(&references); }
+
+    IFACEMETHODIMP_(ULONG) Release()
+    {
+        long left = InterlockedDecrement(&references);
+        if (left == 0) delete this;
+        return left;
+    }
+
+    IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* title) { return SHStrDupW(L"ClipKnife", title); }
+
+    IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* icon) { return ApplicationIcon(icon); }
+
+    IFACEMETHODIMP GetToolTip(IShellItemArray*, LPWSTR* tip) { *tip = NULL; return E_NOTIMPL; }
+
+    IFACEMETHODIMP GetCanonicalName(GUID* name) { *name = Root; return S_OK; }
+
+    IFACEMETHODIMP GetState(IShellItemArray*, BOOL, EXPCMDSTATE* state)
+    {
+        bool any = false;
+        for (const Verb& verb : verbs) any = any || Enabled(verb.name);
+        *state = any && !Application().empty() ? ECS_ENABLED : ECS_HIDDEN;
+        return S_OK;
+    }
+
+    IFACEMETHODIMP Invoke(IShellItemArray*, IBindCtx*) { return E_NOTIMPL; }
+
+    IFACEMETHODIMP GetFlags(EXPCMDFLAGS* flags) { *flags = ECF_HASSUBCOMMANDS; return S_OK; }
+
+    IFACEMETHODIMP EnumSubCommands(IEnumExplorerCommand** list)
+    {
+        *list = new (std::nothrow) List(0);
+        return *list == NULL ? E_OUTOFMEMORY : S_OK;
+    }
+};
+
 class Factory : public IClassFactory
 {
     long references;
-    const Verb& verb;
 
 public:
-    Factory(const Verb& v) : references(1), verb(v) { InterlockedIncrement(&objects); }
+    Factory() : references(1) { InterlockedIncrement(&objects); }
     virtual ~Factory() { InterlockedDecrement(&objects); }
 
     IFACEMETHODIMP QueryInterface(REFIID riid, void** result)
@@ -174,7 +301,7 @@ public:
     {
         *result = NULL;
         if (outer != NULL) return CLASS_E_NOAGGREGATION;
-        Command* command = new (std::nothrow) Command(verb);
+        Menu* command = new (std::nothrow) Menu();
         if (command == NULL) return E_OUTOFMEMORY;
         HRESULT hr = command->QueryInterface(riid, result);
         command->Release();
@@ -201,16 +328,12 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
 STDAPI DllGetClassObject(REFCLSID id, REFIID riid, LPVOID* result)
 {
     *result = NULL;
-    for (const Verb& verb : verbs)
-    {
-        if (id != verb.id) continue;
-        Factory* factory = new (std::nothrow) Factory(verb);
-        if (factory == NULL) return E_OUTOFMEMORY;
-        HRESULT hr = factory->QueryInterface(riid, result);
-        factory->Release();
-        return hr;
-    }
-    return CLASS_E_CLASSNOTAVAILABLE;
+    if (id != Root) return CLASS_E_CLASSNOTAVAILABLE;
+    Factory* factory = new (std::nothrow) Factory();
+    if (factory == NULL) return E_OUTOFMEMORY;
+    HRESULT hr = factory->QueryInterface(riid, result);
+    factory->Release();
+    return hr;
 }
 
 STDAPI DllCanUnloadNow()

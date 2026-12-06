@@ -11,6 +11,7 @@ namespace ClipKnife.Core
             { "Compress", new[] { "CmSize", "CmMB", "CmGB", "CmH264", "CmHevc", "CmAv1", "CmScale", "CmMp4", "CmMkv" } },
             { "Vertical", new[] { "VtZoom", "VtX", "VtY", "VtBlur", "VtBlurBg", "VtBlackBg", "VtH264", "VtHevc", "VtQHigh", "VtQMid", "VtQLow" } },
             { "Trim", new[] { "TrFast", "TrPrecise", "TrH264", "TrHevc", "TrQHigh", "TrQMid", "TrQLow" } },
+            { "Crop", new[] { "CrAFree", "CrAOrig", "CrA169", "CrA916", "CrA11", "CrA43", "CrA45", "CrH264", "CrHevc", "CrQHigh", "CrQMid", "CrQLow", "CrMp4", "CrMkv" } },
             { "Gif", new[] { "GfLength", "GfW320", "GfW480", "GfW720", "GfF10", "GfF15", "GfF24" } },
             { "Audio", new[] { "AuMp3", "AuM4a", "AuWav", "AuFlac", "AuOpus", "AuAac", "AuNorm" } },
             { "Convert", new[] { "CvRemux", "CvReencode", "CvMp4", "CvMkv", "CvMov", "CvH264", "CvHevc", "CvQHigh", "CvQMid", "CvQLow",
@@ -104,6 +105,11 @@ namespace ClipKnife.Core
                     break;
                 case "Trim":
                     flag("TrPrecise", "precise"); codec("Tr"); quality("Tr");
+                    break;
+                case "Crop":
+                    choose("CrA169", "aspect", "16:9"); choose("CrA916", "aspect", "9:16"); choose("CrA11", "aspect", "1:1");
+                    choose("CrA43", "aspect", "4:3"); choose("CrA45", "aspect", "4:5");
+                    codec("Cr"); quality("Cr"); container("Cr");
                     break;
                 case "Gif":
                     copy("GfLength", "length");

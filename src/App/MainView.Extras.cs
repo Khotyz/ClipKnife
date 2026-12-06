@@ -264,26 +264,43 @@ namespace ClipKnife.App
         {
             Task.Factory.StartNew(() =>
             {
-                if (ShellComponent.Registered() == false) Post(() => RememberModernMenu(false));
+                var state = ShellComponent.State();
+                if (state == PackageState.Missing) Post(() => RememberModernMenu(false));
+                else if (state == PackageState.Outdated) Post(() => WhenIdle(OfferModernUpdate));
             });
+        }
+
+        void OfferModernUpdate()
+        {
+            if (!ShellComponent.Available || settings.Get("shell_declined", "") == ShellPackage.Version) return;
+            if (Ask(T_("shell_win11_update_ask"))) InstallModernMenu();
+            else
+            {
+                settings.Set("shell_declined", ShellPackage.Version);
+                settings.Save();
+            }
         }
 
         void InstallModernMenu()
         {
             if (running != null) return;
             string exe = ExePath;
-            RunInBackground(ctx => ShellComponent.Install(exe), () =>
+            RunInBackground(ctx => ShellComponent.Install(exe, ctx), () =>
             {
                 RememberModernMenu(true);
                 Status("shell_win11_added");
-            }, (error, cancelled) => RememberModernMenu(false));
+            }, (error, cancelled) => Task.Factory.StartNew(() =>
+            {
+                var state = ShellComponent.State();
+                Post(() => RememberModernMenu(state == PackageState.Current || state == PackageState.Outdated));
+            }));
             Status("shell_working");
         }
 
         void RemoveModernMenu()
         {
             if (running != null) return;
-            RunInBackground(ctx => ShellComponent.Remove(), () =>
+            RunInBackground(ctx => ShellComponent.Remove(ctx), () =>
             {
                 RememberModernMenu(false);
                 Status("shell_win11_removed");
@@ -326,7 +343,7 @@ namespace ClipKnife.App
             if (running != null) return;
             bool on = settings.Get("shell_menu", "0") == "1";
             bool modern = settings.Get("shell_win11", "0") == "1";
-            var d = Dialog(T_("shell_title"), 600, ShellComponent.Windows11 ? 460 : 300);
+            var d = Dialog(T_("shell_title"), 600, ShellComponent.Windows11 ? 480 : 320);
             var body = new StackPanel();
             body.Children.Add(Line(T_("shell_choose"), false, new Thickness(0, 0, 0, 10)));
             var boxes = new CheckBox[ShellVerbs.All.Length];

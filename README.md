@@ -10,6 +10,7 @@
 | Compress | Fits a video under a size limit. Presets: Discord 10 / 20 MB, Email 25 MB, Steam chat 30 MB, Nitro Basic 50 MB, WhatsApp 180 MB, Nitro 500 MB |
 | Vertical 9:16 | Blurred or black background, zoom, offsets, frame preview, 10 s sample |
 | Trim | Instant lossless cut or frame-accurate re-encode |
+| Crop | Draw the area to keep over the video (free or 16:9, 9:16, 1:1, 4:3, 4:5), drag edges to resize, type exact pixels |
 | GIF | Palette-optimized GIFs |
 | Extract audio | MP3, M4A, WAV, FLAC, Opus or AAC, optional loudness normalization |
 | Convert | Remux to MP4/MKV/MOV, or re-encode with resolution and frame rate caps |
@@ -26,14 +27,14 @@ Also included:
 - **My presets:** save the options of any tool under a name
 - **Trim thumbnails:** click a frame to set the start, right-click to set the end
 - **Time left** next to the progress percentage
-- **Explorer menu (optional):** Compress, Convert and Extract audio on the right-click menu of files, each one can be turned on or off
+- **Explorer menu (optional):** Compress, Convert, Crop and Extract audio on the right-click menu of files, each one can be turned on or off
 
 History is stored in `clipknife.history.json` and presets in `clipknife.presets.json`, next to `ClipKnife.ini`.
 
 ## Windows 11 menu
 
 Without any extra step the options appear under **Show more options**. To place them in the main Windows 11
-menu, open **Explorer menu…** and choose **Add to Windows 11 main menu**. Windows asks for administrator
+menu (a single **ClipKnife** entry that opens the options), open **Explorer menu…** and choose **Add to Windows 11 main menu**. Windows asks for administrator
 permission once, because the menu component is installed as an unsigned package
 ([`Add-AppxPackage -AllowUnsigned`](https://learn.microsoft.com/windows/msix/package/unsigned-package)).
 No certificate is added to your system. Its files are kept in `%LocalAppData%\ClipKnife\shell`, and
@@ -56,6 +57,8 @@ No certificate is added to your system. Its files are kept in `%LocalAppData%\Cl
 
 ```bat
 ClipKnife.Cli compress -i "my video.mp4" --max-size 20 --codec hevc
+ClipKnife.Cli crop -i clip.mp4 --aspect 1:1
+ClipKnife.Cli crop -i clip.mp4 --x 100 --y 0 --width 800 --height 720
 ClipKnife.Cli vertical -i clip.mp4 -o short.mp4 --zoom 1.35 --blur 25
 ClipKnife.Cli adjust -i clip.mp4 --speed 1.5 --fade-in 1 --fade-out 2
 ClipKnife.Cli audio -i clip.mp4 --format opus --normalize
