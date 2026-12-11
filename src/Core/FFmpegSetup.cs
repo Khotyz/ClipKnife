@@ -73,7 +73,7 @@ namespace ClipKnife.Core
                 ctx.Progress(100, "st_unpacking");
                 Unpack(zip, target);
                 File.WriteAllText(Path.Combine(target, "SOURCE.txt"),
-                    "FFmpeg (LGPL build) downloaded by ClipKnife.\r\nPackage: " + package + "\r\nFrom: " + BaseUrl + package +
+                    "FFmpeg (GPL build) downloaded by ClipKnife.\r\nPackage: " + package + "\r\nFrom: " + BaseUrl + package +
                     "\r\nSHA-256: " + hash + "\r\nBuild scripts: https://github.com/BtbN/FFmpeg-Builds\r\nSource code: https://ffmpeg.org/download.html\r\n");
             }
             finally { try { File.Delete(zip); } catch (Exception) { } }
@@ -87,10 +87,10 @@ namespace ClipKnife.Core
             {
                 var parts = line.Trim().Split(new[] { ' ', '*' }, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length != 2) continue;
-                var m = Regex.Match(parts[1], @"^ffmpeg-n(\d+\.\d+)-latest-win64-lgpl-\1\.zip$");
+                var m = Regex.Match(parts[1], @"^ffmpeg-n(\d+\.\d+)-latest-win64-gpl-\1\.zip$");
                 Version v;
                 if (m.Success) v = new Version(m.Groups[1].Value);
-                else if (parts[1] == "ffmpeg-master-latest-win64-lgpl.zip") v = new Version(0, 0);
+                else if (parts[1] == "ffmpeg-master-latest-win64-gpl.zip") v = new Version(0, 0);
                 else continue;
                 if (best == null || v > best) { best = v; hash = parts[0]; package = parts[1]; }
             }

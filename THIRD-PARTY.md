@@ -3,7 +3,7 @@
 ## FFmpeg
 
 ClipKnife does **not** include or link FFmpeg. It runs `ffmpeg.exe` and `ffprobe.exe` as separate programs.
-When they are missing, the user may choose to download the **LGPL** build published by
+When they are missing, the user may choose to download the **GPL** build (it includes the software encoders libx264 and libx265) published by
 [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). Its license file and a `SOURCE.txt`
 describing the exact package are saved next to the binaries.
 

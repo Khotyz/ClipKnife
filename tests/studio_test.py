@@ -1,6 +1,6 @@
 """End-to-end test of the caption studio: import SRT, try every preset, trim and export.
 Needs Mono, FFmpeg and Playwright for Python.  Usage: python3 tests/studio_test.py [screenshot_dir]"""
-import json, os, subprocess, sys, tempfile
+import glob, json, os, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,7 +30,7 @@ try:
         page.wait_for_function('cues.length === 2')
         assert page.evaluate('cues[1].text') == 'ação, coração e emoção'
         ids = page.evaluate('PRESETS.map(p => p.id)')
-        assert len(ids) == 10
+        assert len(ids) == 23 and len(set(ids)) == 23
         page.evaluate('video.currentTime = 1.5')
         page.wait_for_function('!video.seeking')
         for i in ids:
@@ -38,6 +38,9 @@ try:
             data = page.evaluate('canvas.toDataURL("image/png")')
             import base64
             open(os.path.join(shots, f'preset_{i}.png'), 'wb').write(base64.b64decode(data.split(',')[1]))
+        assert page.evaluate('fontCatalog.popular.length >= 20')
+        assert page.evaluate('document.querySelectorAll("#fontList button.font").length >= 20')
+        assert page.evaluate('document.getElementById("codec").options.length >= 1')
         page.evaluate('video.pause(); video.currentTime = 0')
         page.locator('.cue textarea').nth(1).click()
         page.wait_for_function('!video.seeking && video.currentTime >= 3.1 && video.currentTime < 3.6 && video.paused')
@@ -55,6 +58,64 @@ try:
         assert page.evaluate('document.getElementById("list").scrollTop > 0')
         page.screenshot(path=os.path.join(shots, 'long_list.png'))
         page.evaluate('cues = window.saved; renderList(); video.currentTime = 1.5')
+        page.evaluate('setTrim(0, 6)')
+        page.evaluate('settings.res = "auto"; settings.format = "9:16"; summarize()')
+        assert page.inner_text('#summary') == '1080×1920 · 1080p · 30 fps · 180 frames · 6.00 s · 2 captions', page.inner_text('#summary')
+        page.evaluate('settings.res = "2160"; summarize()')
+        assert page.inner_text('#summary').startswith('2160×3840 · 4K ·')
+        page.evaluate('settings.res = "720"; summarize()')
+        assert page.inner_text('#summary').startswith('720×1280 · 720p ·')
+        page.evaluate('settings.res = "auto"; summarize()')
+        page.evaluate('settings.format = "original"; settings.res = "720"; summarize()')
+        assert page.inner_text('#summary').startswith('1280×720 · 720p ·'), page.inner_text('#summary')
+        page.evaluate('settings.res = "1440"; summarize()')
+        assert page.inner_text('#summary').startswith('2560×1440 · 1440p ·'), page.inner_text('#summary')
+        page.evaluate('settings.format = "9:16"; settings.res = "auto"; summarize()')
+        page.evaluate('video.pause(); video.currentTime = 1.0')
+        page.wait_for_function('!video.seeking')
+        page.keyboard.press('ArrowRight')
+        assert abs(page.evaluate('video.currentTime') - (1.0 + 1 / 30)) < .02
+        page.keyboard.press('Shift+ArrowRight')
+        assert abs(page.evaluate('video.currentTime') - (2.0 + 1 / 30)) < .05
+        page.keyboard.press(']')
+        page.wait_for_function('video.currentTime >= 3.1')
+        page.keyboard.press('[')
+        page.wait_for_function('video.currentTime < 1')
+        page.select_option('#rate', '2')
+        assert page.evaluate('video.playbackRate') == 2
+        page.select_option('#rate', '1')
+        page.click('#mute')
+        assert page.evaluate('video.muted')
+        page.click('#mute')
+        assert page.evaluate('document.querySelectorAll("#marks .mark").length') == 2
+        for text, expect in [
+            ('[00:00:01.200 --> 00:00:03.000] Hello there my friend', [(1.2, 3.0, 'Hello there my friend')]),
+            ('00:01 First line here\n00:04 Second line here', [(1.0, 3.3, 'First line here'), (4.0, None, 'Second line here')]),
+            ('Speaker 1 (00:02): Hi everyone\nSpeaker 2 (00:05): Welcome back', [(2.0, 3.8, 'Hi everyone'), (5.0, None, 'Welcome back')]),
+            ('Speaker 1  0:03\nThis is spoken text\n\nSpeaker 2  0:06\nAnd this is the reply', [(3.0, 5.8, 'This is spoken text'), (6.0, None, 'And this is the reply')]),
+            ('WEBVTT\n\n00:01.000 --> 00:02.500\nvtt line', [(1.0, 2.5, 'vtt line')]),
+        ]:
+            got = page.evaluate('([t]) => parseTranscript(t, { duration: 20 })', [text])
+            assert len(got) == len(expect), (text, got)
+            for g, (s, e, x) in zip(got, expect):
+                assert abs(g['start'] - s) < .01 and g['text'] == x and (e is None or abs(g['end'] - e) < .01), (text, got)
+        plain = page.evaluate('parseTranscript("This is a long plain sentence without any time stamps at all. And a second sentence follows it to finish.", { start: 1, end: 5 })')
+        assert len(plain) >= 3 and abs(plain[0]['start'] - 1) < .001 and abs(plain[-1]['end'] - 5) < .001, plain
+        assert all(len(c['text'].split()) <= 7 for c in plain), plain
+        for a, b in zip(plain, plain[1:]):
+            assert abs(a['end'] - b['start']) < .001
+        txt = os.path.join(work, 'transcript.txt')
+        open(txt, 'w', encoding='utf-8').write('[00:00:00.500 --> 00:00:02.000] Primeira fala do roteiro\n[00:00:02.500 --> 00:00:05.000] Segunda fala com acentuação\n')
+        page.once('dialog', lambda d: d.accept())
+        page.set_input_files('#file', txt)
+        page.wait_for_function('cues.length === 2 && cues[1].text === "Segunda fala com acentuação"')
+        page.click('#paste')
+        page.fill('#pasteText', '00:01 colado um\n00:03 colado dois')
+        page.once('dialog', lambda d: d.accept())
+        page.click('#pasteOk')
+        page.wait_for_function('cues.length === 2 && cues[0].text === "colado um"')
+        assert not page.evaluate('document.getElementById("pasteDialog").open')
+        page.evaluate('cues = window.saved; renderList(); changed(); video.currentTime = 1.5')
         page.wait_for_function('!video.seeking')
         page.click('#addTitle')
         page.evaluate('settings.preset = "box"; renderPresets(); setTrim(1, 3.5); drawPreview()')
@@ -63,8 +124,9 @@ try:
         page.click('#export')
         page.wait_for_function('!exporting', timeout=240000)
         message = page.inner_text('#status')
-        out = os.path.join(work, 'talk_captioned.mp4')
+        out = os.path.join(work, 'talk_captioned_1080p.mp4')
         assert os.path.exists(out), message
+        assert '1080×1920 (1080p)' in message and 'frames' in message, message
         meta = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries',
             'stream=width,height,codec_type:format=duration', '-of', 'json', out]))
         v = next(s for s in meta['streams'] if s['codec_type'] == 'video')
@@ -76,7 +138,19 @@ try:
         page.evaluate('settings.format = "original"; settings.cropL = 10; settings.cropB = 5; setTrim(0, 1)')
         page.click('#export')
         page.wait_for_function('!exporting', timeout=240000)
+        out = os.path.join(work, 'talk_captioned_' + page.evaluate('resolutionLabel(geometry(false).ow, geometry(false).oh)') + '.mp4')
         assert os.path.exists(out), page.inner_text('#status')
+        fonts = glob.glob('/usr/share/fonts/**/*.ttf', recursive=True)
+        if fonts:
+            page.set_input_files('#fontFile', fonts[0])
+            page.wait_for_function('settings.font !== "" && loadedFonts.has(settings.font)')
+            family = page.evaluate('settings.font')
+            assert page.evaluate('document.fonts.check("20px \\"" + settings.font + "\\"")')
+            page.evaluate('settings.res = "720"; settings.format = "9:16"; setTrim(0, 1); video.currentTime = 0.5')
+            page.click('#export')
+            page.wait_for_function('!exporting', timeout=240000)
+            assert 'Saved:' in page.inner_text('#status') and '720×1280 (720p)' in page.inner_text('#status'), page.inner_text('#status')
+            assert os.path.exists(os.path.join(work, 'talk_captioned_720p.mp4'))
         assert not errors, errors
         browser.close()
     print('STUDIO TEST PASSED', shots)

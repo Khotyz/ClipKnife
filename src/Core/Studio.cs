@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -32,6 +33,11 @@ namespace ClipKnife.Core
         public string codec { get; set; }
         public int qp { get; set; }
 
+        public static Codec CodecOf(string value)
+        {
+            return value == "hevc" ? Codec.Hevc : value == "av1" ? Codec.Av1 : Codec.H264;
+        }
+
         static bool In(double v, double min, double max) { return v >= min && v <= max; }
 
         public void Validate(MediaInfo m)
@@ -40,7 +46,7 @@ namespace ClipKnife.Core
                 In(cw, 16, m.Width) && In(ch, 16, m.Height) && In(cx, 0, m.Width - cw) && In(cy, 0, m.Height - ch) &&
                 In(ow, 64, 7680) && In(oh, 64, 7680) && ow % 2 == 0 && oh % 2 == 0 &&
                 In(fw, 16, 16000) && In(fh, 16, 16000) && In(x, -16000, 16000) && In(y, -16000, 16000) &&
-                In(blur, 0, 60) && In(qp, 14, 40);
+                In(blur, 0, 60) && In(qp, 14, 40) && (codec == "h264" || codec == "hevc" || codec == "av1");
             if (!ok) throw new UserError("err_number");
         }
 
@@ -67,17 +73,23 @@ namespace ClipKnife.Core
         readonly MediaInfo video;
         readonly object gate = new object();
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
+        readonly FontCatalog fonts = new FontCatalog();
         string proxy, output, temp;
         Process export;
         Task<string> exportErrors;
 
         public string Language = "en";
+        public string FFprobe;
+        public Func<IEnumerable<string>> InstalledFonts = () => new string[0];
+        public FontCatalog Fonts { get { return fonts; } }
         public string Url { get; private set; }
         public string LastOutput { get; private set; }
 
         public StudioServer(string ffmpeg, Encoders encoders, MediaInfo video, Func<string, Stream> asset)
         {
             this.ffmpeg = ffmpeg; this.encoders = encoders; this.video = video; this.asset = asset;
+            string dir = Path.GetDirectoryName(ffmpeg);
+            FFprobe = Path.Combine(dir ?? "", Path.GetFileName(ffmpeg).Replace("ffmpeg", "ffprobe"));
             var probe = new TcpListener(IPAddress.Loopback, 0);
             probe.Start();
             int port = ((IPEndPoint)probe.LocalEndpoint).Port;
@@ -114,9 +126,14 @@ namespace ClipKnife.Core
                 else if (c.Request.QueryString["t"] != token) c.Response.StatusCode = 403;
                 else if (path == "/media") SendFile(c, proxy ?? video.Path);
                 else if (path == "/api/state") Reply(c, State());
+                else if (path == "/api/fonts" && c.Request.HttpMethod == "GET") Reply(c, FontList());
+                else if (path.StartsWith("/fonts/") && c.Request.HttpMethod == "GET") SendFont(c, path.Substring(7));
                 else if (c.Request.HttpMethod != "POST") c.Response.StatusCode = 405;
                 else if (path == "/api/proxy") { MakeProxy(); Reply(c, new { ok = true }); }
                 else if (path == "/api/project") { File.WriteAllText(ProjectPath, Body(c), Encoding.UTF8); Reply(c, new { ok = true }); }
+                else if (path == "/api/fonts/refresh") Reply(c, FontRefresh());
+                else if (path == "/api/fonts/get") Reply(c, FontReply(fonts.Download(json.Deserialize<Dictionary<string, string>>(Body(c))["family"])));
+                else if (path == "/api/fonts/upload") Reply(c, FontReply(fonts.Save(c.Request.QueryString["name"], ReadAll(c.Request.InputStream))));
                 else if (path == "/api/export/start") { Reply(c, new { output = StartExport(json.Deserialize<ExportRequest>(Body(c))) }); }
                 else if (path == "/api/export/frame") { Frame(c.Request.InputStream); Reply(c, new { ok = true }); }
                 else if (path == "/api/export/finish") Reply(c, Finish());
@@ -137,6 +154,44 @@ namespace ClipKnife.Core
             finally { try { c.Response.Close(); } catch (Exception) { } }
         }
 
+        static byte[] ReadAll(Stream s)
+        {
+            using (var m = new MemoryStream()) { s.CopyTo(m); return m.ToArray(); }
+        }
+
+        object FontReply(FontFile f)
+        {
+            return new { family = f.Family, url = "/fonts/" + f.File + "?t=" + token, weight = f.Weight };
+        }
+
+        object FontList()
+        {
+            bool fresh;
+            var popular = fonts.Popular(out fresh);
+            var installed = new List<string>();
+            try { installed = InstalledFonts().Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList(); }
+            catch (Exception) { }
+            return new { installed, popular, fresh, saved = fonts.Cached().Select(FontReply).ToList() };
+        }
+
+        object FontRefresh()
+        {
+            bool live;
+            var popular = fonts.Refresh(out live);
+            return new { popular, live };
+        }
+
+        void SendFont(HttpListenerContext c, string file)
+        {
+            string path = fonts.PathOf(file);
+            if (path == null) { c.Response.StatusCode = 404; return; }
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            c.Response.ContentType = ext == ".woff2" ? "font/woff2" : ext == ".woff" ? "font/woff" : ext == ".otf" ? "font/otf" : "font/ttf";
+            var bytes = File.ReadAllBytes(path);
+            c.Response.ContentLength64 = bytes.Length;
+            c.Response.OutputStream.Write(bytes, 0, bytes.Length);
+        }
+
         static string Body(HttpListenerContext c)
         {
             using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) return r.ReadToEnd();
@@ -154,8 +209,16 @@ namespace ClipKnife.Core
         object State()
         {
             string srt = Path.ChangeExtension(video.Path, ".srt");
+            var codecs = new List<object>();
+            foreach (var codec in new[] { Codec.H264, Codec.Hevc, Codec.Av1 })
+                if (encoders.Usable(codec))
+                {
+                    var vendor = encoders.VendorOf(codec);
+                    codecs.Add(new { id = codec == Codec.Hevc ? "hevc" : codec == Codec.Av1 ? "av1" : "h264", label = Encoders.CodecName(codec) + (vendor.HasValue ? " · " + Encoders.VendorName(vendor.Value) : "") });
+                }
             return new
             {
+                codecs,
                 language = Language,
                 name = Path.GetFileName(video.Path),
                 duration = video.Duration, width = video.Width, height = video.Height, fps = video.Fps,
@@ -224,7 +287,7 @@ namespace ClipKnife.Core
             {
                 Cancel();
                 q.Validate(video);
-                string dir = Path.GetDirectoryName(video.Path), name = Path.GetFileNameWithoutExtension(video.Path) + "_captioned";
+                string dir = Path.GetDirectoryName(video.Path), name = Path.GetFileNameWithoutExtension(video.Path) + "_captioned_" + Resolution.Label(q.ow, q.oh);
                 output = Path.Combine(dir, name + ".mp4");
                 for (int i = 2; File.Exists(output); i++) output = Path.Combine(dir, name + "_" + i + ".mp4");
                 temp = Path.Combine(dir, ".clipknife_" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".mp4");
@@ -232,7 +295,9 @@ namespace ClipKnife.Core
                     "-ss", Fmt.N(q.start), "-i", video.Path,
                     "-f", "image2pipe", "-framerate", Fmt.N(q.fps), "-c:v", "png", "-i", "pipe:0",
                     "-filter_complex", q.Filter(), "-map", "[v]", "-map", "0:a:0?" };
-                a.AddRange(encoders.Quality(q.codec == "hevc" ? Codec.Hevc : Codec.H264, q.qp));
+                var codec = ExportRequest.CodecOf(q.codec);
+                if (!encoders.Usable(codec)) throw new UserError("err_encoder");
+                a.AddRange(encoders.Quality(codec, q.qp));
                 a.AddRange(new[] { "-c:a", "aac", "-b:a", "192k", "-t", Fmt.N(q.end - q.start), "-movflags", "+faststart", temp });
                 export = Proc.Start(ffmpeg, a, true);
                 export.StandardOutput.ReadToEndAsync();
@@ -271,8 +336,31 @@ namespace ClipKnife.Core
                 File.Move(temp, output);
                 export.Dispose(); export = null;
                 LastOutput = output;
-                return new { output, bytes = new FileInfo(output).Length };
+                return Describe(output);
             }
+        }
+
+        object Describe(string file)
+        {
+            long bytes = new FileInfo(file).Length;
+            try
+            {
+                var r = Proc.Run(FFprobe, new[] { "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries",
+                    "stream=width,height,nb_read_packets:format=duration", "-of", "default=nw=1", file });
+                int w = 0, h = 0; long frames = 0; double seconds = 0;
+                foreach (var line in r.Output.Split('\n'))
+                {
+                    var p = line.Trim().Split('=');
+                    if (p.Length != 2) continue;
+                    if (p[0] == "width") int.TryParse(p[1], out w);
+                    else if (p[0] == "height") int.TryParse(p[1], out h);
+                    else if (p[0] == "nb_read_packets") long.TryParse(p[1], out frames);
+                    else if (p[0] == "duration") double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out seconds);
+                }
+                if (w > 0 && h > 0) return new { output = file, bytes, width = w, height = h, label = Resolution.Label(w, h), frames, seconds };
+            }
+            catch (Exception) { }
+            return new { output = file, bytes, width = 0, height = 0, label = "", frames = 0L, seconds = 0.0 };
         }
 
         public bool Exporting { get { return export != null; } }

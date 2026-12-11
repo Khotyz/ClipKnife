@@ -5,7 +5,7 @@ using ClipKnife.Core;
 
 [assembly: AssemblyTitle("ClipKnife")]
 [assembly: AssemblyProduct("ClipKnife")]
-[assembly: AssemblyDescription("Portable video toolkit for AMD GPUs")]
+[assembly: AssemblyDescription("Portable video toolkit with GPU encoding")]
 [assembly: AssemblyVersion(BuildInfo.Version + ".0")]
 [assembly: AssemblyFileVersion(BuildInfo.Version + ".0")]
 

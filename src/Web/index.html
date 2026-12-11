@@ -13,10 +13,19 @@
   <section id="stage">
     <div id="view"><canvas id="canvas"></canvas></div>
     <video id="video" playsinline preload="auto"></video>
-    <div id="timeline"><div id="trimbar"></div><input id="seek" type="range" min="0" max="1" step="0.001" value="0"></div>
+    <div id="timeline"><div id="trimbar"></div><div id="marks"></div><input id="seek" type="range" min="0" max="1" step="0.001" value="0"></div>
     <div class="row">
-      <button id="play">▶</button><span id="clock"></span>
+      <button id="prevCue" data-title="prevCue">⏮</button><button id="frameBack" data-title="frameBack">◂|</button>
+      <button id="play">▶</button>
+      <button id="frameFwd" data-title="frameFwd">|▸</button><button id="nextCue" data-title="nextCue">⏭</button>
+      <span id="clock"></span>
       <button id="setStart" data-t="setStart"></button><button id="setEnd" data-t="setEnd"></button>
+    </div>
+    <div class="row">
+      <label class="inline"><span data-t="speed"></span><select id="rate"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+      <button id="mute" data-title="mute">🔊</button><input id="volume" type="range" min="0" max="1" step="0.05" value="1">
+      <label class="check"><input data-s="loop" type="checkbox"><span data-t="loop"></span></label>
+      <button id="full" data-title="fullscreen">⛶</button>
     </div>
     <div class="row">
       <label><span data-t="start"></span><input id="start" type="number" step="0.1" min="0"></label>
@@ -28,7 +37,7 @@
   <section id="captions">
     <div class="row" id="toolbar">
       <button id="add" class="primary" data-t="add"></button>
-      <label class="button"><span data-t="import"></span><input id="file" type="file" accept=".srt,.vtt" hidden></label><button id="addTitle" data-t="addTitle"></button>
+      <label class="button"><span data-t="import"></span><input id="file" type="file" accept=".srt,.vtt,.txt" hidden></label><button id="paste" data-t="paste"></button><button id="addTitle" data-t="addTitle"></button>
       <button id="saveSrt" data-t="saveSrt"></button>
     </div>
     <div class="row"><label><span data-t="shift"></span><input id="shift" type="number" step="0.1" value="0"></label><button id="applyShift" data-t="apply"></button></div>
@@ -44,7 +53,16 @@
     <label><span data-t="height"></span><input data-s="posY" type="range" min="0.05" max="0.95" step="0.01"></label>
     <label><span data-t="words"></span><input data-s="words" type="number" min="0" max="12"></label>
     <label class="check"><input data-s="custom" type="checkbox"><span data-t="custom"></span></label>
+    <label><span data-t="outline"></span><input data-s="outline" type="range" min="0" max="2" step="0.05"></label>
+    <label><span data-t="caseMode"></span><select data-s="caseMode"><option value="preset" data-t="casePreset"></option><option value="upper" data-t="caseUpper"></option><option value="lower" data-t="caseLower"></option><option value="none" data-t="caseAsTyped"></option></select></label>
     <div class="row"><label><span data-t="color"></span><input data-s="color" type="color"></label><label><span data-t="accent"></span><input data-s="accent" type="color"></label></div>
+
+    <h3 data-t="font"></h3>
+    <input id="fontSearch" type="search" data-p="fontSearch">
+    <div id="fontList"></div>
+    <div class="row"><button id="fontReset" data-t="fontReset"></button><label class="button"><span data-t="fontAdd"></span><input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" hidden></label></div>
+    <label class="check"><input data-s="fontBold" type="checkbox"><span data-t="bold"></span></label>
+    <p id="fontStatus" class="hint"></p>
 
     <h3 data-t="frame"></h3>
     <label><span data-t="format"></span><select data-s="format">
@@ -63,8 +81,10 @@
     </details>
 
     <h3 data-t="export"></h3>
-    <label><span>Codec</span><select data-s="codec"><option value="h264">H.264 (AMD)</option><option value="hevc">HEVC (AMD)</option></select></label>
+    <label><span data-t="resolution"></span><select data-s="res"><option value="auto" data-t="resAuto"></option><option value="720">720p (HD)</option><option value="1080">1080p (Full HD)</option><option value="1440">1440p (2K)</option><option value="2160">2160p (4K)</option></select></label>
+    <label><span>Codec</span><select id="codec" data-s="codec"></select></label>
     <label><span data-t="quality"></span><select data-s="qp"><option value="20" data-t="high"></option><option value="24" data-t="mid"></option><option value="29" data-t="low"></option></select></label>
+    <p id="summary" class="summary"></p>
     <button id="export" class="primary" data-t="exportBtn"></button>
     <button id="cancel" data-t="cancel" hidden></button>
     <button id="reveal" data-t="reveal" hidden></button>
@@ -72,6 +92,12 @@
     <p id="status" class="hint"></p>
   </section>
 </main>
+<dialog id="pasteDialog">
+  <h3 data-t="pasteTitle"></h3>
+  <p class="hint" data-t="pasteHint"></p>
+  <textarea id="pasteText" rows="14"></textarea>
+  <div class="row"><button id="pasteOk" class="primary" data-t="importBtn"></button><button id="pasteCancel" data-t="closeBtn"></button></div>
+</dialog>
 <script src="presets.js"></script>
 <script src="studio.js"></script>
 </body>

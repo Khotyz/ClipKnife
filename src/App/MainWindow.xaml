@@ -104,6 +104,7 @@
         <StackPanel DockPanel.Dock="Bottom">
           <TextBlock x:Name="FfState" Style="{StaticResource Hint}"/>
           <TextBlock x:Name="GpuState" Style="{StaticResource Hint}"/>
+          <ComboBox x:Name="EncoderBox" Margin="0,8,0,0" FontSize="12"/>
           <Button x:Name="FfDownload" Content="{DynamicResource ff_get}" Margin="0,8,0,0" Visibility="Collapsed"/>
           <Button x:Name="ShellButton" Margin="0,8,0,0" FontSize="12"/>
           <TextBlock x:Name="VersionLabel" Style="{StaticResource Hint}"/>

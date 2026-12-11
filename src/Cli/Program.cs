@@ -46,7 +46,7 @@ namespace ClipKnife.Cli
         class Arguments
         {
             public List<string> Inputs = new List<string>();
-            public string Output, Preset;
+            public string Output, Preset, Encoder;
             public bool Software, Quiet;
             public Dictionary<string, string> Flags = new Dictionary<string, string>();
         }
@@ -107,7 +107,7 @@ namespace ClipKnife.Cli
             {
                 string flag = argv[i];
                 string name = flag == "-i" ? "input" : flag == "-o" ? "output" : flag.StartsWith("--") ? flag.Substring(2) : null;
-                bool common = name == "input" || name == "output" || name == "quiet" || (command != "probe" && (name == "software" || name == "preset"));
+                bool common = name == "input" || name == "output" || name == "quiet" || (command != "probe" && (name == "software" || name == "preset" || name == "encoder"));
                 if (name == null || (!common && Array.IndexOf(valid, name) < 0)) throw new BadArgs(Strings.Get("cli_unknown_flag", flag));
                 string value = "1";
                 if (!switches.Contains(name))
@@ -120,6 +120,11 @@ namespace ClipKnife.Cli
                 else if (name == "output") result.Output = value;
                 else if (name == "preset") result.Preset = value;
                 else if (name == "software") result.Software = true;
+                else if (name == "encoder")
+                {
+                    if (!Encoders.ValidPreference(value)) throw new BadArgs(Strings.Get("err_option", "encoder"));
+                    result.Encoder = value.ToLowerInvariant();
+                }
                 else if (name == "quiet") result.Quiet = true;
                 else result.Flags[name] = value;
             }
@@ -189,6 +194,7 @@ namespace ClipKnife.Cli
             var job = spec.Build(path => JobSpec.Probe(ff, path));
             job.FFmpeg = ff.FFmpeg;
             job.Enc = new Encoders { SoftwareForTests = args.Software };
+            if (!args.Software) job.Enc.Detect(ff.FFmpeg, args.Encoder ?? settings.Get("encoder", "auto"));
             string output = args.Output;
             if (output == null) output = Naming.Unique(spec.Inputs[0], job.Suffix, job.SuggestedExtension, null);
             else if (!Path.HasExtension(output)) output += job.SuggestedExtension;

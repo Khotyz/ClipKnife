@@ -125,6 +125,7 @@ namespace ClipKnife.App
             Toggles();
             WireExtras();
             WireCrop();
+            WireEncoderBox();
             foreach (var n in new[] { "CrMp4", "CrMkv" }) E<RadioButton>(n).Checked += (s, e) => SuggestOutput();
 
             Click("MgAdd", () => AddToMerge(PickFiles(true)));
@@ -216,6 +217,7 @@ namespace ClipKnife.App
             if (update != null) E<Button>("UpdateButton").Content = T_("upd_button", update.Version);
             ShowInfo();
             Estimate();
+            FillEncoderBox();
             ShowFFmpegState();
             ShowQueueCount();
             ShowShellButton();
@@ -259,11 +261,8 @@ namespace ClipKnife.App
             var label = E<TextBlock>("GpuState");
             if (!ff.Found) { label.Text = ""; return; }
             if (gpu.Count < 3) { label.Text = T_("gpu_checking"); return; }
-            var ok = new List<string>();
-            if (gpu[Codec.H264]) ok.Add("H.264");
-            if (gpu[Codec.Hevc]) ok.Add("HEVC");
-            if (gpu[Codec.Av1]) ok.Add("AV1");
-            label.Text = ok.Count > 0 ? T_("gpu_ok", string.Join(", ", ok.ToArray())) : T_("gpu_none");
+            string summary = encoders.Summary();
+            label.Text = summary.Length > 0 ? T_("gpu_ok", summary) : T_("gpu_none");
         }
 
         void RefreshFFmpeg()
@@ -275,29 +274,60 @@ namespace ClipKnife.App
             string exe = ff.FFmpeg;
             Task.Factory.StartNew(() =>
             {
-                var found = new Dictionary<Codec, bool>();
-                foreach (Codec c in Enum.GetValues(typeof(Codec)))
-                {
-                    try { found[c] = encoders.Works(exe, c); } catch (Exception) { found[c] = false; }
-                }
+                try { encoders.Detect(exe, settings.Get("encoder", "auto")); }
+                catch (Exception) { encoders.Fill(new Dictionary<Codec, Dictionary<Vendor, string>>()); encoders.Select("auto"); }
                 Post(() =>
                 {
-                    foreach (var kv in found) gpu[kv.Key] = kv.Value;
-                    E<RadioButton>("CmAv1").Visibility = gpu[Codec.Av1] ? Visibility.Visible : Visibility.Collapsed;
-                    if (!gpu[Codec.Av1] && On("CmAv1")) E<RadioButton>("CmHevc").IsChecked = true;
-                    ShowFFmpegState();
+                    ApplyEncoders();
                     OfferDriver();
                 });
             });
         }
 
-        const string DriverPage = "https://www.amd.com/en/support/download/drivers.html";
+        void ApplyEncoders()
+        {
+            foreach (Codec c in Enum.GetValues(typeof(Codec))) gpu[c] = encoders.Usable(c);
+            E<RadioButton>("CmAv1").Visibility = gpu[Codec.Av1] ? Visibility.Visible : Visibility.Collapsed;
+            if (!gpu[Codec.Av1] && On("CmAv1")) E<RadioButton>("CmHevc").IsChecked = true;
+            ShowFFmpegState();
+        }
+
+        bool fillingEncoders;
+
+        void FillEncoderBox()
+        {
+            var box = E<ComboBox>("EncoderBox");
+            fillingEncoders = true;
+            box.Items.Clear();
+            foreach (var p in Encoders.Preferences) box.Items.Add(T_("enc_" + p));
+            string current = settings.Get("encoder", "auto");
+            box.SelectedIndex = Math.Max(0, Array.IndexOf(Encoders.Preferences, current));
+            fillingEncoders = false;
+        }
+
+        void WireEncoderBox()
+        {
+            E<ComboBox>("EncoderBox").SelectionChanged += (s, e) =>
+            {
+                int i = E<ComboBox>("EncoderBox").SelectedIndex;
+                if (fillingEncoders || i < 0) return;
+                settings.Set("encoder", Encoders.Preferences[i]);
+                settings.Save();
+                if (!encoders.Detected) return;
+                encoders.Select(Encoders.Preferences[i]);
+                ApplyEncoders();
+            };
+        }
+
+        const string AmdPage = "https://www.amd.com/en/support/download/drivers.html";
+        const string NvidiaPage = "https://www.nvidia.com/Download/index.aspx";
 
         void OfferDriver()
         {
             if (gpu[Codec.H264] || gpu[Codec.Hevc] || gpu[Codec.Av1] || running != null) return;
             if (settings.Get("driver_prompt", "1") != "1") return;
-            if (Ask(T_("drv_ask"))) Process.Start(DriverPage);
+            bool nvidia = File.Exists(Path.Combine(Environment.SystemDirectory, "nvEncodeAPI64.dll"));
+            if (Ask(T_("drv_ask"))) Process.Start(nvidia ? NvidiaPage : AmdPage);
             else { settings.Set("driver_prompt", "0"); settings.Save(); }
         }
 
@@ -554,6 +584,7 @@ namespace ClipKnife.App
                         studio.Dispose();
                     }
                     studio = new StudioServer(ff.FFmpeg, encoders, source, Resource);
+                    studio.InstalledFonts = () => System.Linq.Enumerable.ToList(System.Linq.Enumerable.Select(System.Windows.Media.Fonts.SystemFontFamilies, f => f.Source));
                     studioVideo = source.Path;
                 }
                 studio.Language = Strings.Language;

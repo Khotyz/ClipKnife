@@ -1,4 +1,6 @@
 using System;
+using System.Text;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using ClipKnife.Core;
@@ -163,7 +165,7 @@ static class CoreTests
         Check("quoting", Proc.Quote(@"C:\a b\") == "\"C:\\a b\\\\\"");
 
         string pkg, sha;
-        Check("package choice", FFmpegSetup.PickPackage("aa  ffmpeg-master-latest-win64-lgpl.zip\nbb  ffmpeg-n8.1-latest-win64-lgpl-8.1.zip\ncc  ffmpeg-n9.1-latest-win64-lgpl-9.1.zip\ndd  ffmpeg-n9.1-latest-win64-gpl-9.1.zip\n", out pkg, out sha) && sha == "cc");
+        Check("package choice", FFmpegSetup.PickPackage("aa  ffmpeg-master-latest-win64-gpl.zip\nbb  ffmpeg-n8.1-latest-win64-gpl-8.1.zip\ncc  ffmpeg-n9.1-latest-win64-gpl-9.1.zip\ndd  ffmpeg-n9.1-latest-win64-lgpl-9.1.zip\nee  ffmpeg-n9.1-latest-win64-gpl-shared-9.1.zip\n", out pkg, out sha) && sha == "cc");
 
         string rel = "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://x\",\"assets\":[{\"name\":\"ClipKnife-Portable.exe\",\"browser_download_url\":\"https://x/e\",\"digest\":\"sha256:" + new string('a', 64) + "\"}]}";
         Check("update needs digest", Updater.Parse(rel.Replace("sha256:", "md5:"), "1.1.9") == null);
@@ -174,6 +176,61 @@ static class CoreTests
         File.WriteAllText(exe, "old"); File.WriteAllText(fresh, "new");
         Updater.Swap(exe, fresh, exe + ".old");
         Check("update swap", File.ReadAllText(exe) == "new" && File.ReadAllText(exe + ".old") == "old");
+
+        var listed = Encoders.ParseList(" V....D h264_nvenc           NVIDIA NVENC H.264 encoder\n V....D hevc_amf              AMD AMF HEVC encoder\n A....D aac                   AAC\n V..... libx264               x264\n");
+        Check("encoder list", listed.Contains("h264_nvenc") && listed.Contains("hevc_amf") && listed.Contains("libx264") && !listed.Contains("aac"));
+        Check("encoder preference", Encoders.ValidPreference("NVIDIA") && Encoders.ValidPreference("auto") && !Encoders.ValidPreference("intel") && !Encoders.ValidPreference(null));
+        var enc = new Encoders();
+        var matrix = new Dictionary<Codec, Dictionary<Vendor, string>>();
+        matrix[Codec.H264] = new Dictionary<Vendor, string> { { Vendor.Amd, "h264_amf" }, { Vendor.Nvidia, "h264_nvenc" }, { Vendor.Software, "libx264" } };
+        matrix[Codec.Hevc] = new Dictionary<Vendor, string> { { Vendor.Amd, "hevc_amf" }, { Vendor.Software, "libx265" } };
+        matrix[Codec.Av1] = new Dictionary<Vendor, string> { { Vendor.Software, "libsvtav1" } };
+        enc.Fill(matrix);
+        enc.Select("auto");
+        Check("auto picks nvidia first", enc.Name(Codec.H264) == "h264_nvenc" && enc.Name(Codec.Hevc) == "hevc_amf" && enc.Name(Codec.Av1) == "libsvtav1");
+        enc.Select("amd");
+        Check("amd preference", enc.Name(Codec.H264) == "h264_amf" && enc.VendorOf(Codec.Av1) == Vendor.Software);
+        enc.Select("software");
+        Check("software preference", enc.Name(Codec.H264) == "libx264" && enc.Name(Codec.Hevc) == "libx265");
+        enc.Select("nvidia");
+        Check("missing hardware codec falls back", enc.Name(Codec.Hevc) == "hevc_amf" && enc.Summary().Contains("NVIDIA: H.264"));
+        enc.Fill(new Dictionary<Codec, Dictionary<Vendor, string>>());
+        enc.Select("auto");
+        Check("nothing usable", !enc.Usable(Codec.H264) && !enc.Usable(Codec.Av1));
+        enc.Fill(matrix); enc.Select("nvidia");
+        Check("nvenc arguments", string.Join(" ", enc.Bitrate(Codec.H264, 2000).ToArray()).Contains("h264_nvenc") && string.Join(" ", enc.Quality(Codec.H264, 20).ToArray()).Contains("-rc constqp"));
+        enc.Select("software");
+        Check("software arguments", string.Join(" ", enc.Quality(Codec.H264, 20).ToArray()).Contains("-crf 20") && string.Join(" ", enc.Quality(Codec.Av1, 20).ToArray()).Contains("libsvtav1"));
+
+        var plan = CompressJob.MakePlan(new MediaInfo { Duration = 60, Width = 1920, Height = 1080, Fps = 30, HasAudio = true }, 20 * 1048576.0, Codec.Hevc, true);
+        Check("compress budget", plan.VideoKbps > 2500 && plan.VideoKbps < 2650);
+
+        Check("popular fonts parse", FontCatalog.ParsePopular(")]}'\n{\"familyMetadataList\":[{\"family\":\"Zed\",\"popularity\":3,\"category\":\"Sans Serif\"},{\"family\":\"Mono One\",\"popularity\":1,\"category\":\"Monospace\"},{\"family\":\"Alpha Beta\",\"popularity\":2,\"category\":\"Display\"}]}").SequenceEqual(new[] { "Alpha Beta", "Zed" }));
+        Check("font weight", FontCatalog.PickWeight(new[] { 400, 500, 800, 900 }) == 800 && FontCatalog.PickWeight(new[] { 400, 300 }) == 400 && FontCatalog.PickWeight(new int[0]) == 0);
+        int fw; string fu;
+        string variants = "{\"variants\":{\"400\":{\"normal\":{\"latin\":{\"url\":{\"woff2\":\"https://cdn.example/a-400.woff2\"}}},\"italic\":{}},\"700\":{\"normal\":{\"latin\":{\"url\":{\"woff2\":\"https://cdn.example/a-700.woff2\"}},\"cyrillic\":{}}}}}";
+        Check("font variant", FontCatalog.ReadVariant(variants, out fw, out fu) && fw == 700 && fu == "https://cdn.example/a-700.woff2");
+        Check("font id", FontCatalog.Id("  Bebas   Neue ") == "bebas-neue" && FontCatalog.Title("bebas-neue") == "Bebas Neue" && !FontCatalog.ValidFamily("../x") && FontCatalog.ValidFamily("Open Sans"));
+        var requested = new List<string>();
+        var fonts = new FontCatalog { Directory = Path.Combine(dir, "fonts") };
+        fonts.Http = url => { requested.Add(url); return url.StartsWith(FontCatalog.ApiUrl) ? Encoding.UTF8.GetBytes(variants) : new byte[400]; };
+        var got = fonts.Download("Bebas Neue");
+        Check("font download", got.Weight == 700 && got.File == "g-bebas-neue-700.woff2" && File.Exists(Path.Combine(fonts.Directory, got.File)) && requested.Count == 2 && requested[0] == FontCatalog.ApiUrl + "bebas-neue");
+        fonts.Download("Bebas Neue");
+        Check("font cached", requested.Count == 2 && fonts.Cached().Count == 1 && fonts.Cached()[0].Family == "Bebas Neue");
+        var uploaded = fonts.Save("My-Font_Bold.ttf", new byte[500]);
+        Check("font upload", uploaded.File == "u-my-font-bold.ttf" && fonts.PathOf(uploaded.File) != null && fonts.PathOf("../x.ttf") == null && fonts.Cached().Count == 2);
+        bool refused = false;
+        try { fonts.Save("evil.exe", new byte[500]); } catch (UserError) { refused = true; }
+        Check("font upload type", refused);
+        fonts.Http = url => { throw new IOException("offline"); };
+        bool live;
+        var fallback = fonts.Refresh(out live);
+        Check("popular fallback", !live && fallback.Count == FontCatalog.Builtin.Length && fallback[0] == "Montserrat");
+        Check("resolution label", Resolution.Label(1080, 1920) == "1080p" && Resolution.Label(3840, 2160) == "4K" && Resolution.Label(1280, 720) == "720p");
+
+        string changelog = File.ReadAllText("CHANGELOG.md");
+        Check("changelog has notes", changelog.TrimStart().StartsWith("## What's new") && changelog.Split('\n').Length > 3);
 
         Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         return failed;

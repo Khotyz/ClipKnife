@@ -1,12 +1,12 @@
 <p align="center"><img src="assets/logo.png" width="112" alt="ClipKnife logo"></p>
 <h1 align="center">ClipKnife</h1>
-<p align="center">A small, portable video toolkit for Windows with AMD GPU encoding.<br>English and Brazilian Portuguese.</p>
+<p align="center">A small, portable video toolkit for Windows with GPU encoding (AMD and NVIDIA) and a software fallback.<br>English and Brazilian Portuguese.</p>
 
 ## Features
 
 | Tool | What it does |
 |---|---|
-| Caption studio | Live player, SRT/VTT import and editing, free text, 10 animated presets, trim, crop, vertical export |
+| Caption studio | Player with speed, frame stepping and fullscreen, SRT/VTT/TXT transcript import, 23 animated presets, any font, trim, crop, export up to 4K |
 | Compress | Fits a video under a size limit. Presets: Discord 10 / 20 MB, Email 25 MB, Steam chat 30 MB, Nitro Basic 50 MB, WhatsApp 180 MB, Nitro 500 MB |
 | Vertical 9:16 | Blurred or black background, zoom, offsets, frame preview, 10 s sample |
 | Trim | Instant lossless cut or frame-accurate re-encode |
@@ -68,31 +68,69 @@ ClipKnife.Cli probe -i clip.mp4
 ```
 
 Run `ClipKnife.Cli help` for every option. Progress goes to stderr. Exit codes: `0` ok, `1` bad arguments,
-`2` FFmpeg failed, `3` cancelled. `--software` uses software encoders (needs an FFmpeg build that has them).
+`2` FFmpeg failed, `3` cancelled. `--encoder auto|amd|nvidia|software` chooses the encoder (default: the one saved in the app, else `auto`); `--software` is a shortcut for the software encoders.
 An output given with `-o` is overwritten; without `-o` a new name is chosen next to the input.
 The command line does not download FFmpeg: it uses the one ClipKnife downloaded, or one on `PATH`.
 
 ## Requirements
 
 - Windows 10 or 11, 64-bit, with .NET Framework 4.8 (preinstalled on current versions)
-- An AMD GPU with an up-to-date driver (AV1 appears only on GPUs that support it)
-- FFmpeg: an existing installation is used, otherwise ClipKnife offers to download it (about 180 MB)
+- A GPU with hardware encoding is recommended: AMD (AMF) or NVIDIA (NVENC), with an up-to-date driver. AV1 appears only on GPUs that support it. Without one, ClipKnife uses the software encoders (x264, x265, SVT-AV1 or libaom), which are slower
+- FFmpeg: an existing installation is used, otherwise ClipKnife offers to download the GPL build (about 180 MB)
 - Microsoft Edge or another modern browser for the caption studio
 
 ## Use
 
 From the [latest release](https://github.com/Khotyz/ClipKnife/releases/latest), either run `ClipKnife-Portable.exe` or install with `ClipKnife-Setup.exe`.
-If something is missing (.NET Framework 4.8 in the installer; FFmpeg or the AMD driver in the app), you are asked whether to get it now.
+If something is missing (.NET Framework 4.8 in the installer; FFmpeg or the GPU driver in the app), you are asked whether to get it now.
 FFmpeg and settings are stored next to the executable when that folder is writable,
 otherwise in `%LOCALAPPDATA%\ClipKnife`.
 The executable is not code-signed, so Windows SmartScreen may warn on first run.
 
+## Encoders
+
+ClipKnife tests the encoders your FFmpeg offers when it starts and uses the best one for each codec:
+
+| Order in Auto | Encoder |
+|---|---|
+| 1 | NVIDIA NVENC (H.264, HEVC, AV1) |
+| 2 | AMD AMF (H.264, HEVC, AV1) |
+| 3 | Software: x264, x265, SVT-AV1 or libaom |
+
+If the chosen vendor has no working encoder for a codec, that codec falls back to the next one, so an NVIDIA or AMD
+card never blocks a codec it cannot do. Pick a vendor in the sidebar under the encoder status, or with `--encoder` on the command line.
+Compress aims for 97% of the size limit and makes a second pass if the first lands under 93%.
+
 ## Caption studio
 
 1. Load a video, open **Caption studio** and click **Open caption studio**.
-2. Import an SRT. A file with the same name as the video is loaded automatically.
-3. Edit text and timing, add captions or free text, drag them on the video, pick a preset.
-4. Set the trim points, format (9:16, 4:5, 1:1, 16:9, original) and crop, then **Export video**.
+2. Import an SRT, VTT or TXT transcript, or paste one. A `.srt` with the same name as the video is loaded automatically.
+3. Edit text and timing, add captions or free text, drag them on the video, pick a preset and a font.
+4. Set the trim points, format (9:16, 4:5, 1:1, 16:9, original), crop and output resolution, then **Export video**.
+
+**Player:** speed 0.25x to 2x, frame stepping, previous and next caption, volume, trim loop, fullscreen and caption markers on the timeline.
+
+| Keys | Action |
+|---|---|
+| Space, K | Play or pause |
+| J, L | Back or forward 5 s |
+| Left, Right | One frame (Shift: 1 s) |
+| [ and ] | Previous or next caption |
+| N | New caption |
+| M, F | Mute, fullscreen |
+
+**Fonts:** choose any font installed on the PC, one of the most used free fonts, or add a TTF, OTF, WOFF or WOFF2 file.
+The suggestions are ranked by popularity on Google Fonts and the font files come from the free [Fontsource](https://fontsource.org) API
+(open-source licenses). A font is downloaded only when you scroll to it or choose it, then cached in `%LocalAppData%\ClipKnife\fonts`.
+Without internet the built-in list of caption fonts is shown and installed fonts still work.
+
+**Transcripts:** TXT files and pasted text accept `[00:01:02.500 --> 00:01:05.000] text`, `00:12 text`, `Speaker 1 (00:12): text`,
+a speaker line ending in a time followed by the text, SRT and VTT. Lines with only a start time end at the next start or when the reading time is over,
+and long passages are split into short captions. Text without any times is spread across the trim by length.
+
+**Export:** the panel shows the exact resolution, label (720p, 1080p, 1440p, 4K), fps, number of frames, duration and number of captions before you start.
+The file name includes the resolution (`video_captioned_1080p.mp4`) and, when it finishes, the output is measured again and its
+real resolution, frame count, duration and size are shown.
 
 Word-by-word timing is estimated from each caption's duration and word length, because SRT files
 have no per-word times. Short captions give the best sync. The project is saved beside the video as
@@ -114,13 +152,16 @@ The results are `dist\ClipKnife.exe` and `dist\ClipKnife.Cli.exe`.
 
 ## Releases and auto-update
 
-1. Merge your changes into `main`.
-2. Create a release with a tag such as `1.0.0` and publish it.
-3. The `Release` workflow tests, builds and attaches `ClipKnife-Portable.exe` and `ClipKnife-Setup.exe`.
+1. Raise `Version` in `src/Core/BuildInfo.cs` and rewrite `CHANGELOG.md` with the changes of that version only (the file does not accumulate; each release replaces it).
+2. Push to `main`.
+3. The `Release` workflow checks that the version has no release yet, runs the tests, builds, and when everything succeeds creates the tag and the release with
+   `ClipKnife-Portable.exe` and `ClipKnife-Setup.exe`. The release description is `CHANGELOG.md` plus a link comparing it with the previous release.
+
+A push whose version already has a release does nothing, and an empty changelog stops the workflow before building.
 
 Release builds know their repository and version. On start they check the latest release and, if it
 is newer, ask whether to install it. Nothing is downloaded without your consent; if you say no, an **Update** button stays in the sidebar. The download is verified against the SHA-256 digest published by GitHub before the
-executable is replaced. The repository must be **public**. Local builds use the version written in `src/Core/BuildInfo.cs`; releases take it from the tag.
+executable is replaced. The repository must be **public**. Local builds use the version written in `src/Core/BuildInfo.cs`.
 To turn checks off, add `auto_update=0` to `ClipKnife.ini`.
 
 ## Tests
@@ -132,22 +173,21 @@ sh tests/run.sh              # core tools and command line, with software encode
 python3 tests/studio_test.py # caption studio end to end (needs Playwright)
 ```
 
-AMD hardware encoding cannot be covered by these tests and has to be checked on an AMD machine.
+AMD and NVIDIA hardware encoding cannot be covered by these tests and has to be checked on a machine with that GPU.
 
 ## Project layout
 
 ```
-src/Core   FFmpeg commands, jobs, download, updater, studio server (no UI code)
+src/Core   FFmpeg commands, jobs, encoders, fonts, download, updater, studio server (no UI code)
 src/App    WPF window
 src/Cli    Command line
 src/Shell  Windows 11 menu component (C++) and package manifest
 src/Web    Caption studio (HTML, CSS, JavaScript). Presets live in presets.js
 tests      Automated tests
+CHANGELOG.md   Changes of the current version; becomes the release description
 assets     Logo
 ```
 
 ## License
 
 ClipKnife is released under the [GNU General Public License v3.0](LICENSE). See [THIRD-PARTY.md](THIRD-PARTY.md) about FFmpeg.
-
-<p align="right"><sub>↳ Made with the help of AI</sub></p>

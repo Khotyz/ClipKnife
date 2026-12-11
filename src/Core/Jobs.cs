@@ -155,7 +155,7 @@ namespace ClipKnife.Core
 
         public static Plan MakePlan(MediaInfo m, double maxBytes, Codec c, bool autoScale)
         {
-            double budget = maxBytes * 8 * 0.95;
+            double budget = maxBytes * 8 * 0.97;
             var p = new Plan { AudioKbps = m.HasAudio ? 128 : 0 };
             p.VideoKbps = (budget / m.Duration - p.AudioKbps * 1000) / 1000;
             if (m.HasAudio && p.VideoKbps < 300)
@@ -190,8 +190,8 @@ namespace ClipKnife.Core
                 long size = new FileInfo(file).Length;
                 if (size <= MaxBytes && size > bestSize) { best = file; bestSize = size; result.ScaledHeight = s; }
                 double ratio = size / MaxBytes;
-                if (ratio > 1.0) kbps = kbps / ratio * 0.97;
-                else if (ratio < 0.88 && !triedUp && pass < 4) { triedUp = true; kbps = kbps * 0.975 / ratio; }
+                if (ratio > 1.0) kbps = kbps / ratio * 0.985;
+                else if (ratio < 0.93 && !triedUp && pass < 4) { triedUp = true; kbps = kbps * 0.985 / ratio; }
                 else break;
             }
             if (best == null) throw new UserError("err_too_small");

@@ -1,12 +1,3 @@
-// Caption presets. To create a new one, add an object to PRESETS.
-//
-//   size     font size as a fraction of the frame's short side
-//   words    maximum words on screen at once
-//   upper    force upper case
-//   gap      space between words, as a fraction of the font size (default .32)
-//   block(t) optional transform of the whole group; t = seconds since the group appeared
-//   word(w)  style of each word. w = { active, past, t (seconds since the word started),
-//            p (0..1 progress through the word), i, now, color, accent, fs (font size in px) }
 'use strict';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -62,4 +53,70 @@ const PRESETS = [
     color: '#ffffff', accent: '#ff5fd2',
     word: w => ({ fill: `hsl(${(w.now * 140 + w.i * 55) % 360} 95% 64%)`, stroke: '#1b1030', line: .17,
       dy: Math.sin(w.now * 7 + w.i * .9) * w.fs * .1, scale: w.active ? 1.14 : 1 }) },
+
+  { id: 'marker', name: 'Highlighter', font: '"Segoe UI Black", "Arial Black", sans-serif', size: .068, words: 4, upper: true,
+    color: '#ffffff', accent: '#ffe600',
+    word: w => ({ fill: w.active ? '#111' : w.color, stroke: w.active ? null : '#000', line: .14, box: w.active ? w.accent : null,
+      boxScale: .9 + .1 * easeOut(w.t / .12), radius: .08 }) },
+
+  { id: 'sunset', name: 'Sunset Gradient', font: '"Segoe UI Black", "Arial Black", sans-serif', size: .078, words: 3, upper: true,
+    color: '#ff9a3c', accent: '#ff3d8b',
+    block: t => ({ scale: .85 + .15 * backOut(t / .2) }),
+    word: w => ({ gradient: w.active ? ['#fff176', w.accent] : [w.color, w.accent], stroke: '#2a0b1f', line: .15, shadow: [0, .05, '#000a', .08] }) },
+
+  { id: 'hollow', name: 'Hollow Outline', font: 'Impact, "Arial Black", sans-serif', size: .092, words: 2, upper: true,
+    color: '#ffffff', accent: '#00f0ff',
+    word: w => ({ fill: w.active ? w.accent : 'rgba(0,0,0,0)', stroke: w.active ? '#fff' : w.color, line: .07,
+      scale: w.active ? 1 + .1 * backOut(w.t / .15) : 1 }) },
+
+  { id: 'retro', name: 'Retro 3D', font: '"Arial Black", Impact, sans-serif', size: .08, words: 3, upper: true,
+    color: '#fff3b0', accent: '#ff5d8f',
+    word: w => ({ fill: w.active ? w.accent : w.color, stroke: '#1a1033', line: .1,
+      shadow: [.06, .06, '#5b2bd9', 0], dy: w.active ? -w.fs * .04 * Math.sin(w.now * 10) : 0 }) },
+
+  { id: 'glitch', name: 'Glitch', font: '"Bahnschrift", "Arial Black", sans-serif', size: .075, words: 3, upper: true,
+    color: '#ffffff', accent: '#00ffd5',
+    word: w => { const k = w.active ? Math.max(0, 1 - w.t / .35) : 0, j = Math.sin(w.now * 120) * k;
+      return { fill: w.color, stroke: '#000', line: .1, ghost: [[-.05 * k - .015, j * .03, '#ff2a6d'], [.05 * k + .015, -j * .03, '#05d9e8']],
+        dx: j * w.fs * .05 }; } },
+
+  { id: 'bounce', name: 'Bounce', font: '"Segoe UI Black", "Arial Black", sans-serif', size: .076, words: 3, upper: true, gap: .45,
+    color: '#ffffff', accent: '#5eead4',
+    word: w => { const k = w.active || w.past ? backOut(w.t / .3) : 0;
+      return { fill: w.active ? w.accent : w.color, stroke: '#0b3b36', line: .15, alpha: w.active || w.past ? 1 : 0,
+        dy: (w.active ? -Math.abs(Math.sin(w.t * 9)) * w.fs * .22 * Math.max(0, 1 - w.t / .7) : 0), scale: .6 + .4 * clamp(k, 0, 1.3) }; } },
+
+  { id: 'cinema', name: 'Cinema', font: 'Georgia, "Times New Roman", serif', size: .052, words: 8,
+    color: '#f4f1e8', accent: '#ffd479', bold: false,
+    block: t => ({ alpha: easeOut(t / .3) }),
+    word: w => ({ fill: w.active ? w.accent : w.color, shadow: [0, .04, '#000d', .1] }) },
+
+  { id: 'comic', name: 'Comic Pop', font: 'Bangers, "Comic Sans MS", "Arial Black", sans-serif', size: .092, words: 3, upper: true, gap: .4,
+    color: '#fff200', accent: '#ff3b3b',
+    word: w => ({ fill: w.active ? w.accent : w.color, stroke: '#000', line: .16, shadow: [.045, .045, '#000', 0],
+      rot: (w.i % 2 ? 1 : -1) * .045, scale: w.active ? 1 + .18 * backOut(w.t / .15) : 1 }) },
+
+  { id: 'underline', name: 'Underline Sweep', font: '"Segoe UI Semibold", "Segoe UI", Arial, sans-serif', size: .06, words: 5,
+    color: '#ffffff', accent: '#ff5a5f',
+    word: w => ({ fill: w.color, shadow: [0, .03, '#000b', .06], underline: w.active ? w.accent : w.past ? 'rgba(255,255,255,.35)' : null, underlineP: w.active ? easeOut(w.p * 3) : 1 }) },
+
+  { id: 'focus', name: 'Focus In', font: '"Segoe UI Black", "Arial Black", sans-serif', size: .072, words: 3, upper: true,
+    color: '#ffffff', accent: '#a5f3fc',
+    word: w => ({ fill: w.active ? w.accent : w.color, stroke: '#000', line: .12, blur: w.active || w.past ? (1 - easeOut(w.t / .25)) * w.fs * .25 : 0,
+      alpha: w.active || w.past ? easeOut(w.t / .2) : 0, scale: 1.25 - .25 * easeOut(w.t / .25) }) },
+
+  { id: 'spotlight', name: 'Spotlight', font: '"Segoe UI Black", "Arial Black", sans-serif', size: .07, words: 5, upper: true,
+    color: '#ffffff', accent: '#ffffff',
+    word: w => ({ fill: '#fff', glow: w.active ? '#fff' : null, glowSize: .4, stroke: '#000', line: .1,
+      alpha: w.active ? 1 : .32, scale: w.active ? 1.18 : 1 }) },
+
+  { id: 'label', name: 'Soft Label', font: '"Segoe UI Semibold", "Segoe UI", Arial, sans-serif', size: .056, words: 4,
+    color: '#ffffff', accent: '#2dd4bf',
+    word: w => ({ fill: w.active ? '#04201c' : '#fff', box: w.active ? w.accent : 'rgba(10,12,16,.7)', radius: .3,
+      boxScale: w.active ? .92 + .08 * backOut(w.t / .15) : 1 }) },
+
+  { id: 'fire', name: 'Fire', font: 'Impact, "Arial Black", sans-serif', size: .098, words: 2, upper: true,
+    color: '#ffd23f', accent: '#ff3b00',
+    word: w => ({ gradient: w.active ? ['#fff3a0', '#ff3b00'] : ['#ffd23f', '#ff6a00'], stroke: '#3a0a00', line: .14,
+      glow: '#ff5a00', glowSize: w.active ? .5 + .12 * Math.sin(w.now * 18) : .18, dy: w.active ? Math.sin(w.now * 25) * w.fs * .015 : 0 }) },
 ];

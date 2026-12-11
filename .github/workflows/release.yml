@@ -1,47 +1,89 @@
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  test:
+  plan:
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Get the source
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: git clone --depth 1 --branch "$TAG" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
-      - run: sudo apt-get update && sudo apt-get install -y mono-devel ffmpeg
-      - run: sh tests/run.sh
+        run: |
+          git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          git checkout --detach "$GITHUB_SHA"
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/.*Version = "\([0-9][0-9.]*\)".*/\1/p' src/Core/BuildInfo.cs | head -n 1)
+          case "$version" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Version in src/Core/BuildInfo.cs must look like 1.2.3" >&2; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $version already exists, nothing to publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the changelog
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          if ! grep -q '[^[:space:]]' CHANGELOG.md; then
+            echo "CHANGELOG.md is empty" >&2
+            exit 1
+          fi
+          cat CHANGELOG.md
+
+      - name: Install test tools
+        if: steps.version.outputs.publish == 'true'
+        run: sudo apt-get update && sudo apt-get install -y mono-devel ffmpeg
+
+      - name: Run tests
+        if: steps.version.outputs.publish == 'true'
+        run: sh tests/run.sh
 
   build:
-    needs: test
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
     runs-on: windows-latest
     env:
-      TAG: ${{ github.event.release.tag_name }}
       REPO: ${{ github.repository }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - name: Get the source
         shell: pwsh
         run: |
-          git clone --depth 1 --branch $env:TAG "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" .
+          git clone "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" .
           if ($LASTEXITCODE -ne 0) { throw "git clone failed" }
+          git checkout --detach $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "git checkout failed" }
 
       - name: Stamp version and repository
         shell: pwsh
         run: |
-          if ($env:TAG -notmatch '^(?:v\.?)?(\d+\.\d+\.\d+)$') { throw "Release tag must look like 1.2.3" }
-          $version = $Matches[1]
           @"
           namespace ClipKnife.Core
           {
               public static class BuildInfo
               {
-                  public const string Version = "$version";
+                  public const string Version = "$env:VERSION";
                   public const string Repository = "$env:REPO";
               }
           }
@@ -51,23 +93,55 @@ jobs:
         shell: cmd
         run: call build.bat
 
-      - name: Attach the portable app
+      - name: Build the installer
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           Copy-Item dist/ClipKnife.exe dist/ClipKnife-Portable.exe
-          gh release upload $env:TAG dist/ClipKnife-Portable.exe --clobber
-
-      - name: Build and attach the installer
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
           choco install innosetup -y --no-progress
           $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $iscc) { throw "Inno Setup compiler not found" }
-          $version = $env:TAG -replace '^v\.?', ''
-          & $iscc.FullName "/DAppVersion=$version" installer\ClipKnife.iss
+          & $iscc.FullName "/DAppVersion=$env:VERSION" installer\ClipKnife.iss
           if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
-          gh release upload $env:TAG dist/ClipKnife-Setup.exe --clobber
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: |
+            dist/ClipKnife-Portable.exe
+            dist/ClipKnife-Setup.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - name: Get the source
+        run: |
+          git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          git checkout --detach "$GITHUB_SHA"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: files
+
+      - name: Write the release notes
+        run: |
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          {
+            cat CHANGELOG.md
+            if [ -n "$previous" ] && [ "$previous" != "$VERSION" ]; then
+              echo
+              echo "**Full changelog:** $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...$VERSION"
+            fi
+          } > notes.md
+          cat notes.md
+
+      - name: Publish the release
+        run: |
+          ls -l files
+          gh release create "$VERSION" files/ClipKnife-Portable.exe files/ClipKnife-Setup.exe \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --latest
