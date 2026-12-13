@@ -28,7 +28,7 @@ namespace ClipKnife.App
             Click("HistoryButton", ShowHistory);
             Click("QueueButton", ShowQueue);
             Click("Enqueue", AddToQueue);
-            Click("ShellButton", ShowShellDialog);
+            Click("ShellButton", () => { CloseSettings(); ShowShellDialog(); });
             Click("PreSave", SavePreset);
             Click("PreDelete", DeletePreset);
             E<ComboBox>("PreList").SelectionChanged += (s, e) =>
@@ -235,15 +235,35 @@ namespace ClipKnife.App
 
         void StartShellMenu()
         {
-            string state = settings.Get("shell_menu", null);
-            if (state == null)
+            Task.Factory.StartNew(() =>
             {
-                WhenIdle(() => { if (settings.Get("shell_menu", null) == null) OfferShellMenu(); });
+                bool classic = ExplorerMenu.Installed();
+                var state = ShellComponent.Windows11 ? ShellComponent.State() : PackageState.Missing;
+                Post(() => AdoptShellMenu(classic, state));
+            });
+        }
+
+        void AdoptShellMenu(bool classic, PackageState state)
+        {
+            bool modern = state == PackageState.Current || state == PackageState.Outdated;
+            E<Button>("ShellUpdate").Visibility = state == PackageState.Outdated && ShellComponent.Available ? Visibility.Visible : Visibility.Collapsed;
+            if (classic || modern)
+            {
+                ExplorerMenu.Adopt(settings);
+                settings.Set("shell_menu", "1");
+                settings.Set("shell_win11", modern ? "1" : "0");
+                settings.Save();
+                RefreshShellMenu();
                 return;
             }
-            RefreshShellMenu();
-            if (settings.Get("shell_win11", "0") == "1") CheckModernMenu();
-            else if (state == "1") WhenIdle(OfferModernMenu);
+            if (settings.Get("shell_menu", null) == null) { WhenIdle(OfferShellMenu); return; }
+            if (state == PackageState.Unknown) return;
+            if (settings.Get("shell_menu", "0") == "1" || settings.Get("shell_win11", "0") == "1")
+            {
+                settings.Set("shell_menu", "0");
+                settings.Set("shell_win11", "0");
+                settings.Save();
+            }
         }
 
         void OfferShellMenu()
@@ -260,33 +280,13 @@ namespace ClipKnife.App
             else RememberModernMenu(false);
         }
 
-        void CheckModernMenu()
-        {
-            Task.Factory.StartNew(() =>
-            {
-                var state = ShellComponent.State();
-                if (state == PackageState.Missing) Post(() => RememberModernMenu(false));
-                else if (state == PackageState.Outdated) Post(() => WhenIdle(OfferModernUpdate));
-            });
-        }
-
-        void OfferModernUpdate()
-        {
-            if (!ShellComponent.Available || settings.Get("shell_declined", "") == ShellPackage.Version) return;
-            if (Ask(T_("shell_win11_update_ask"))) InstallModernMenu();
-            else
-            {
-                settings.Set("shell_declined", ShellPackage.Version);
-                settings.Save();
-            }
-        }
-
         void InstallModernMenu()
         {
             if (running != null) return;
             string exe = ExePath;
             RunInBackground(ctx => ShellComponent.Install(exe, ctx), () =>
             {
+                E<Button>("ShellUpdate").Visibility = Visibility.Collapsed;
                 RememberModernMenu(true);
                 Status("shell_win11_added");
             }, (error, cancelled) => Task.Factory.StartNew(() =>

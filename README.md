@@ -76,7 +76,7 @@ The command line does not download FFmpeg: it uses the one ClipKnife downloaded,
 
 - Windows 10 or 11, 64-bit, with .NET Framework 4.8 (preinstalled on current versions)
 - A GPU with hardware encoding is recommended: AMD (AMF) or NVIDIA (NVENC), with an up-to-date driver. AV1 appears only on GPUs that support it. Without one, ClipKnife uses the software encoders (x264, x265, SVT-AV1 or libaom), which are slower
-- FFmpeg: an existing installation is used, otherwise ClipKnife offers to download the GPL build (about 180 MB)
+- FFmpeg: an existing installation is used, otherwise ClipKnife downloads the GPL build (about 180 MB) automatically
 - Microsoft Edge or another modern browser for the caption studio
 
 ## Use
@@ -108,6 +108,8 @@ Compress aims for 97% of the size limit and makes a second pass if the first lan
 3. Edit text and timing, add captions or free text, drag them on the video, pick a preset and a font.
 4. Set the trim points, format (9:16, 4:5, 1:1, 16:9, original), crop and output resolution, then **Export video**.
 
+The studio is laid out in three columns: the video with its player, the caption list, and a side panel with Style, Font, Frame and Export tabs. Every control has a tooltip, and the **?** button (or the `?` key) lists the shortcuts.
+
 **Player:** speed 0.25x to 2x, frame stepping, previous and next caption, volume, trim loop, fullscreen and caption markers on the timeline.
 
 | Keys | Action |
@@ -118,6 +120,8 @@ Compress aims for 97% of the size limit and makes a second pass if the first lan
 | [ and ] | Previous or next caption |
 | N | New caption |
 | M, F | Mute, fullscreen |
+| G | Turn dragging captions on the video on or off |
+| ? | List of shortcuts |
 
 **Fonts:** choose any font installed on the PC, one of the most used free fonts, or add a TTF, OTF, WOFF or WOFF2 file.
 The suggestions are ranked by popularity on Google Fonts and the font files come from the free [Fontsource](https://fontsource.org) API

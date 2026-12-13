@@ -10,6 +10,35 @@ namespace ClipKnife.App
         [DllImport("shell32.dll")]
         static extern void SHChangeNotify(int eventId, int flags, IntPtr first, IntPtr second);
 
+        public static bool Installed()
+        {
+            try
+            {
+                foreach (var verb in ShellVerbs.All)
+                    using (var key = Registry.CurrentUser.OpenSubKey(ShellVerbs.Root + "\\" + verb.Key))
+                        if (key != null) return true;
+            }
+            catch (Exception) { }
+            return false;
+        }
+
+        public static void Adopt(Settings settings)
+        {
+            try
+            {
+                using (var saved = Registry.CurrentUser.OpenSubKey(ShellVerbs.Settings))
+                    foreach (var verb in ShellVerbs.All)
+                    {
+                        object value = saved == null ? null : saved.GetValue(verb.Name);
+                        if (value is int) settings.Set("shell_" + verb.Tool, (int)value == 1 ? "1" : "0");
+                        else
+                            using (var key = Registry.CurrentUser.OpenSubKey(ShellVerbs.Root + "\\" + verb.Key))
+                                settings.Set("shell_" + verb.Tool, key != null ? "1" : "0");
+                    }
+            }
+            catch (Exception) { }
+        }
+
         public static void Apply(Settings settings, string exe)
         {
             bool on = settings.Get("shell_menu", "0") == "1";

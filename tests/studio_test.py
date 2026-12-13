@@ -38,6 +38,25 @@ try:
             data = page.evaluate('canvas.toDataURL("image/png")')
             import base64
             open(os.path.join(shots, f'preset_{i}.png'), 'wb').write(base64.b64decode(data.split(',')[1]))
+        page.hover('#play')
+        page.wait_for_selector('#tip:not([hidden])')
+        assert 'Space or K' in page.inner_text('#tip')
+        page.hover('[data-s=scale]')
+        page.wait_for_function('document.getElementById("tip").textContent.includes("bigger or smaller")')
+        page.mouse.move(5, 400)
+        page.wait_for_selector('#tip', state='hidden')
+        assert page.evaluate('[...document.querySelectorAll("button, select, input[type=range], input[type=number]")].filter(e => !e.dataset.tip && !e.closest("[data-tip]") && !e.closest("#list") && !e.closest("dialog") && !e.closest("#fontList")).map(e => e.id || e.dataset.s).length') == 0
+        page.click('.tab[data-tab=export]')
+        assert page.is_visible('[data-s=res]') and not page.is_visible('#presets')
+        page.click('.tab[data-tab=style]')
+        assert page.is_visible('#presets')
+        page.keyboard.press('?')
+        assert page.evaluate('document.getElementById("helpDialog").open')
+        page.click('#helpClose')
+        assert page.evaluate('document.querySelector("#cancel").offsetParent === null')
+        page.click('#loop')
+        assert page.evaluate('settings.loop === false')
+        page.click('#loop')
         assert page.evaluate('fontCatalog.popular.length >= 20')
         assert page.evaluate('document.querySelectorAll("#fontList button.font").length >= 20')
         assert page.evaluate('document.getElementById("codec").options.length >= 1')
@@ -151,6 +170,31 @@ try:
             page.wait_for_function('!exporting', timeout=240000)
             assert 'Saved:' in page.inner_text('#status') and '720×1280 (720p)' in page.inner_text('#status'), page.inner_text('#status')
             assert os.path.exists(os.path.join(work, 'talk_captioned_720p.mp4'))
+        page.evaluate('settings.posX = .5; settings.posY = .72; settings.dragMode = true; video.pause(); video.currentTime = cues[0].start + .1; drawPreview()')
+        page.evaluate('selected = null')
+        page.click('[data-anchor="0,0"]')
+        ax = page.evaluate('[settings.posX, settings.posY]')
+        assert ax[0] < .45 and ax[1] < .2, ax
+        page.click('[data-anchor="2,2"]')
+        ax = page.evaluate('[settings.posX, settings.posY]')
+        assert ax[0] > .55 and ax[1] > .8, ax
+        page.click('#resetPosition')
+        assert page.evaluate('settings.posX') == .5
+        box = page.evaluate('(() => { const b = boxes.get(cues[0]) || null; return b; })()')
+        page.evaluate('settings.posX = .5; settings.posY = .72; drawPreview()')
+        rect = page.evaluate('(() => { const r = canvas.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()')
+        page.evaluate('canvas.scrollIntoView()')
+        rect = page.evaluate('(() => { const r = canvas.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()')
+        sx, sy = rect[0] + rect[2] * .5, rect[1] + rect[3] * .72
+        page.mouse.move(sx, sy); page.mouse.down()
+        page.mouse.move(sx - rect[2] * .3, sy - rect[3] * .3, steps=6)
+        page.mouse.up()
+        moved = page.evaluate('[cues[0].x, cues[0].y]')
+        assert moved[0] is not None and (moved[0] < .45 or moved[1] < .6), moved
+        page.click('#dragMode')
+        assert page.evaluate('settings.dragMode') is False
+        page.click('#dragMode')
+        page.screenshot(path=os.path.join(shots, 'drag.png'))
         assert not errors, errors
         browser.close()
     print('STUDIO TEST PASSED', shots)

@@ -2,8 +2,8 @@
 
 const TEXT = {
   en: {
-    setStart: 'Start here', setEnd: 'End here', start: 'Trim start (s)', end: 'Trim end (s)', reset: 'Reset',
-    import: 'Import SRT / TXT', paste: 'Paste transcript', add: '+ Caption', addTitle: '+ Free text', saveSrt: 'Save SRT',
+    setStart: 'Start here', setEnd: 'End here', start: 'Start (s)', end: 'End (s)', reset: 'Reset',
+    import: 'Import SRT / TXT', paste: 'Paste transcript', add: 'Caption', addTitle: 'Free text', saveSrt: 'Save SRT',
     shift: 'Shift all captions (s)', apply: 'Apply',
     hint: 'Click a caption to jump to it, then drag on the video to place it. Space or K: play/pause. J / L: back / forward 5 s. Arrows: one frame (Shift: 1 s). [ and ]: previous / next caption. N: new caption. M: mute. F: fullscreen.',
     preset: 'Viral presets', text: 'Text style', size: 'Size', height: 'Vertical position', words: 'Words on screen (0 = preset)',
@@ -23,12 +23,33 @@ const TEXT = {
     cancelled: 'Cancelled.', proxy: 'Preparing a preview copy of this video…', replace: 'Replace the current captions?', newText: 'Your text',
     lost: 'Lost connection to ClipKnife. Is the app still open?',
     prevCue: 'Previous caption', nextCue: 'Next caption', frameBack: 'Previous frame', frameFwd: 'Next frame', speed: 'Speed', loop: 'Loop trim', mute: 'Mute', fullscreen: 'Fullscreen',
+    captions: 'Captions', timing: 'Timing', colors: 'Colors', tab_style: 'Style', tab_font: 'Font', tab_frame: 'Frame', tab_export: 'Export',
+    keysTitle: 'Keyboard shortcuts', k_play: 'Play or pause', k_jump: 'Back or forward 5 seconds', k_frame: 'Previous or next frame', k_second: 'Back or forward 1 second',
+    k_cue: 'Previous or next caption', k_drag: 'Turn dragging on the video on or off', k_new: 'New caption at the current time', k_mute: 'Mute', k_full: 'Fullscreen', k_help: 'This list',
+    tip_play: 'Play or pause · Space or K', tip_prevCue: 'Previous caption · [', tip_nextCue: 'Next caption · ]', tip_frameBack: 'Previous frame · Left arrow', tip_frameFwd: 'Next frame · Right arrow',
+    tip_rate: 'Playback speed', tip_mute: 'Mute · M', tip_volume: 'Volume', tip_loop: 'Loop the trimmed part while playing', tip_full: 'Fullscreen · F', tip_seek: 'Drag to move through the video',
+    tip_setStart: 'Use the current time as the start of the clip', tip_setEnd: 'Use the current time as the end of the clip', tip_start: 'Where the clip starts, in seconds', tip_end: 'Where the clip ends, in seconds',
+    tip_resetTrim: 'Use the whole video again', tip_help: 'Keyboard shortcuts · ?',
+    tip_add: 'Add a caption at the current time · N', tip_addTitle: 'Add free text that stays on screen, such as a title', tip_file: 'Import captions from an SRT, VTT or TXT file', tip_paste: 'Paste a transcript or subtitles from the clipboard',
+    tip_saveSrt: 'Save the captions as an SRT file', tip_shift: 'Seconds to move every caption. Negative values move them earlier', tip_applyShift: 'Move all captions by this amount',
+    tip_tab_style: 'Preset, size, position and colors of the captions', tip_tab_font: 'Pick, search or add the caption font', tip_tab_frame: 'Format, fit, zoom, position and crop of the video', tip_tab_export: 'Resolution, codec and quality of the final file',
+    tip_fontSearch: 'Search the font lists', tip_fontReset: 'Go back to the font of the preset', tip_fontFile: 'Add your own font file (TTF, OTF, WOFF or WOFF2)', tip_fontBold: 'Use bold for preset and installed fonts',
+    tip_s_scale: 'Makes all captions bigger or smaller', tip_s_posY: 'Moves captions up or down. You can also drag a caption on the video', tip_s_outline: 'Thickness of the text outline', tip_s_words: 'How many words show at once. 0 uses the preset value',
+    tip_s_caseMode: 'Force uppercase or lowercase, or keep the text as typed', tip_s_custom: 'Ignore the preset colors and use the two colors below', tip_s_color: 'Main text color', tip_s_accent: 'Color of the highlighted word',
+    tip_s_format: 'Shape of the exported video', tip_s_fit: 'What to do when the video does not match the format', tip_s_zoom: 'Enlarge the video inside the frame', tip_s_panX: 'Move the video left or right', tip_s_panY: 'Move the video up or down',
+    tip_s_blur: 'Strength of the blurred background', tip_s_crop: 'Cut this edge off the video before framing', tip_s_res: 'Height of the short side of the exported video', tip_s_codec: 'Video codec and the encoder that will be used', tip_s_qp: 'Higher quality makes bigger files',
+    tip_export: 'Render the captions and save the video', tip_cancel: 'Stop the export', tip_reveal: 'Show the exported file in its folder', tip_summary: 'What the exported file will be',
+    tip_preset: 'Apply the {0} look to all captions', tip_cueStart: 'When this caption appears, in seconds', tip_cueEnd: 'When this caption disappears, in seconds', tip_cuePreset: 'Use another preset only for this caption',
+    tip_below: 'Add a caption right after this one', tip_delete: 'Delete this caption', tip_font: 'Use {0} for the captions',
+    posX: 'Horizontal position', posTitle: 'Position', resetPosition: 'Reset position',
+    tip_dragMode: 'Drag captions directly on the video. Hold Shift to move freely, without snapping', tip_resetPosition: 'Put the selected caption back at the default position. With none selected, resets the default position',
+    tip_anchor: 'Place the caption here. With a caption selected it moves only that one, otherwise it moves them all', tip_s_posX: 'Moves captions left or right',
     pasteTitle: 'Paste a transcript', pasteHint: 'Accepts SRT, VTT, lines like [00:01:02.500 --> 00:01:05.000] text, lines starting with a time (00:12 text), speaker lines such as Speaker 1 (00:12): text, or plain text that is spread evenly across the trim.',
     importBtn: 'Import', closeBtn: 'Close', imported: '{0} captions imported.', nothing: 'No text found.'
   },
   'pt-BR': {
-    setStart: 'Começar aqui', setEnd: 'Terminar aqui', start: 'Início do corte (s)', end: 'Fim do corte (s)', reset: 'Limpar',
-    import: 'Importar SRT / TXT', paste: 'Colar transcrição', add: '+ Legenda', addTitle: '+ Texto livre', saveSrt: 'Salvar SRT',
+    setStart: 'Começar aqui', setEnd: 'Terminar aqui', start: 'Início (s)', end: 'Fim (s)', reset: 'Limpar',
+    import: 'Importar SRT / TXT', paste: 'Colar transcrição', add: 'Legenda', addTitle: 'Texto livre', saveSrt: 'Salvar SRT',
     shift: 'Deslocar todas as legendas (s)', apply: 'Aplicar',
     hint: 'Clique em uma legenda para ir até o momento dela e arraste sobre o vídeo para posicioná-la. Espaço ou K: play/pause. J / L: voltar / avançar 5 s. Setas: um quadro (Shift: 1 s). [ e ]: legenda anterior / próxima. N: nova legenda. M: mudo. F: tela cheia.',
     preset: 'Presets virais', text: 'Estilo do texto', size: 'Tamanho', height: 'Posição vertical', words: 'Palavras na tela (0 = preset)',
@@ -48,6 +69,27 @@ const TEXT = {
     cancelled: 'Cancelado.', proxy: 'Preparando uma cópia de prévia deste vídeo…', replace: 'Substituir as legendas atuais?', newText: 'Seu texto',
     lost: 'Sem conexão com o ClipKnife. O app ainda está aberto?',
     prevCue: 'Legenda anterior', nextCue: 'Próxima legenda', frameBack: 'Quadro anterior', frameFwd: 'Próximo quadro', speed: 'Velocidade', loop: 'Repetir o corte', mute: 'Mudo', fullscreen: 'Tela cheia',
+    captions: 'Legendas', timing: 'Tempo', colors: 'Cores', tab_style: 'Estilo', tab_font: 'Fonte', tab_frame: 'Quadro', tab_export: 'Exportar',
+    keysTitle: 'Atalhos de teclado', k_play: 'Play ou pausa', k_jump: 'Voltar ou avançar 5 segundos', k_frame: 'Quadro anterior ou próximo', k_second: 'Voltar ou avançar 1 segundo',
+    k_cue: 'Legenda anterior ou próxima', k_drag: 'Liga ou desliga o arrastar no vídeo', k_new: 'Nova legenda no tempo atual', k_mute: 'Mudo', k_full: 'Tela cheia', k_help: 'Esta lista',
+    tip_play: 'Play ou pausa · Espaço ou K', tip_prevCue: 'Legenda anterior · [', tip_nextCue: 'Próxima legenda · ]', tip_frameBack: 'Quadro anterior · Seta esquerda', tip_frameFwd: 'Próximo quadro · Seta direita',
+    tip_rate: 'Velocidade de reprodução', tip_mute: 'Mudo · M', tip_volume: 'Volume', tip_loop: 'Repetir a parte cortada durante a reprodução', tip_full: 'Tela cheia · F', tip_seek: 'Arraste para percorrer o vídeo',
+    tip_setStart: 'Usa o tempo atual como início do trecho', tip_setEnd: 'Usa o tempo atual como fim do trecho', tip_start: 'Onde o trecho começa, em segundos', tip_end: 'Onde o trecho termina, em segundos',
+    tip_resetTrim: 'Voltar a usar o vídeo inteiro', tip_help: 'Atalhos de teclado · ?',
+    tip_add: 'Adiciona uma legenda no tempo atual · N', tip_addTitle: 'Adiciona um texto livre que fica na tela, como um título', tip_file: 'Importa legendas de um arquivo SRT, VTT ou TXT', tip_paste: 'Cola uma transcrição ou legendas da área de transferência',
+    tip_saveSrt: 'Salva as legendas em um arquivo SRT', tip_shift: 'Segundos para mover todas as legendas. Valores negativos adiantam', tip_applyShift: 'Move todas as legendas por esse valor',
+    tip_tab_style: 'Preset, tamanho, posição e cores das legendas', tip_tab_font: 'Escolha, busque ou adicione a fonte das legendas', tip_tab_frame: 'Formato, encaixe, zoom, posição e crop do vídeo', tip_tab_export: 'Resolução, codec e qualidade do arquivo final',
+    tip_fontSearch: 'Buscar nas listas de fontes', tip_fontReset: 'Voltar para a fonte do preset', tip_fontFile: 'Adicione seu próprio arquivo de fonte (TTF, OTF, WOFF ou WOFF2)', tip_fontBold: 'Usar negrito nas fontes do preset e instaladas',
+    tip_s_scale: 'Deixa todas as legendas maiores ou menores', tip_s_posY: 'Move as legendas para cima ou para baixo. Também dá para arrastar a legenda no vídeo', tip_s_outline: 'Espessura do contorno do texto', tip_s_words: 'Quantas palavras aparecem de uma vez. 0 usa o valor do preset',
+    tip_s_caseMode: 'Força maiúsculas ou minúsculas, ou mantém o texto como digitado', tip_s_custom: 'Ignora as cores do preset e usa as duas cores abaixo', tip_s_color: 'Cor principal do texto', tip_s_accent: 'Cor da palavra em destaque',
+    tip_s_format: 'Formato do vídeo exportado', tip_s_fit: 'O que fazer quando o vídeo não combina com o formato', tip_s_zoom: 'Amplia o vídeo dentro do quadro', tip_s_panX: 'Move o vídeo para a esquerda ou direita', tip_s_panY: 'Move o vídeo para cima ou para baixo',
+    tip_s_blur: 'Intensidade do fundo desfocado', tip_s_crop: 'Corta esta borda do vídeo antes de enquadrar', tip_s_res: 'Altura do lado menor do vídeo exportado', tip_s_codec: 'Codec de vídeo e o encoder que será usado', tip_s_qp: 'Qualidade maior gera arquivos maiores',
+    tip_export: 'Renderiza as legendas e salva o vídeo', tip_cancel: 'Interrompe a exportação', tip_reveal: 'Mostra o arquivo exportado na pasta', tip_summary: 'Como será o arquivo exportado',
+    tip_preset: 'Aplica o visual {0} em todas as legendas', tip_cueStart: 'Quando esta legenda aparece, em segundos', tip_cueEnd: 'Quando esta legenda some, em segundos', tip_cuePreset: 'Usa outro preset só nesta legenda',
+    tip_below: 'Adiciona uma legenda logo depois desta', tip_delete: 'Apaga esta legenda', tip_font: 'Usar {0} nas legendas',
+    posX: 'Posição horizontal', posTitle: 'Posição', resetPosition: 'Restaurar posição',
+    tip_dragMode: 'Arraste as legendas direto no vídeo. Segure Shift para mover livremente, sem encaixe', tip_resetPosition: 'Volta a legenda selecionada para a posição padrão. Sem nenhuma selecionada, restaura a posição padrão',
+    tip_anchor: 'Coloca a legenda aqui. Com uma legenda selecionada move só ela, senão move todas', tip_s_posX: 'Move as legendas para a esquerda ou direita',
     pasteTitle: 'Colar uma transcrição', pasteHint: 'Aceita SRT, VTT, linhas como [00:01:02.500 --> 00:01:05.000] texto, linhas que começam com o tempo (00:12 texto), linhas de falante como Falante 1 (00:12): texto, ou texto simples, que é distribuído igualmente pelo corte.',
     importBtn: 'Importar', closeBtn: 'Fechar', imported: '{0} legendas importadas.', nothing: 'Nenhum texto encontrado.'
   },
@@ -58,11 +100,14 @@ const token = new URLSearchParams(location.search).get('t');
 const video = $('video'), canvas = $('canvas'), ctx = canvas.getContext('2d');
 const small = document.createElement('canvas');
 const nodes = new Map();
+const boxes = new WeakMap();
+let drag = null, hoverCue = null;
+const ANCHOR_X = [.1, 1 / 3, .5, 2 / 3, .9], ANCHOR_Y = [.12, 1 / 3, .5, 2 / 3, .72, .88], SNAP = .022;
 const loadedFonts = new Map();
 let lastTime = 0, liveKey = '';
 let info, T = TEXT.en, cues = [], selected = null, exporting = false, abort = false, saveTimer;
 let fontCatalog = { installed: [], popular: [], saved: [] };
-const settings = { preset: 'pop', scale: 1, posY: .72, words: 0, custom: false, color: '#ffffff', accent: '#ffe600',
+const settings = { preset: 'pop', scale: 1, posX: .5, posY: .72, dragMode: true, words: 0, custom: false, color: '#ffffff', accent: '#ffe600',
   font: '', fontBold: true, caseMode: 'preset', outline: 1,
   format: '9:16', fit: 'blur', zoom: 1.18, panX: 0, panY: 0, blur: 25, cropL: 0, cropR: 0, cropT: 0, cropB: 0,
   res: 'auto', codec: 'h264', qp: '20', start: 0, end: 0, loop: true };
@@ -284,7 +329,7 @@ function drawCaption(g, cue, time, W, H) {
     line.items.push({ w, width });
   }
 
-  const px = W * (cue.x ?? .5), py = H * (cue.y ?? (cue.title ? .16 : settings.posY));
+  const px = W * (cue.x ?? (cue.title ? .5 : settings.posX)), py = H * (cue.y ?? (cue.title ? .16 : settings.posY));
   const block = preset.block ? preset.block(time - group[0].start) : {};
   g.save();
   g.translate(px, py + (block.dy || 0) * H / 1920);
@@ -292,6 +337,9 @@ function drawCaption(g, cue, time, W, H) {
   g.globalAlpha = block.alpha ?? 1;
   g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
   const total = lines.length * lineH;
+  const scaleBlock = block.scale ?? 1;
+  const boxW = (Math.max(...lines.map(l => l.width)) + fs * .5) * scaleBlock, boxH = (total + fs * .2) * scaleBlock;
+  boxes.set(cue, { x: px / W, y: py / H, w: boxW / W, h: boxH / H });
   if (preset.panel) {
     const w = Math.max(...lines.map(l => l.width)) + fs;
     g.fillStyle = preset.panel;
@@ -375,6 +423,76 @@ function drawPreview() {
     ctx.drawImage(video, ...src, q.x, q.y, q.fw, q.fh);
   }
   drawCaptions(ctx, video.currentTime, q.ow, q.oh);
+  if (settings.dragMode) drawHandles(ctx, q.ow, q.oh);
+}
+
+function drawHandles(g, W, H) {
+  g.save();
+  g.lineWidth = Math.max(2, W / 540);
+  g.setLineDash([W / 90, W / 150]);
+  const target = drag ? drag.cue : hoverCue || selected;
+  for (const c of activeCues(video.currentTime)) {
+    const b = boxes.get(c);
+    if (!b || (c !== target && c !== selected)) continue;
+    g.strokeStyle = c === target ? '#7dd3fc' : '#ffffff88';
+    g.strokeRect((b.x - b.w / 2) * W, (b.y - b.h / 2) * H, b.w * W, b.h * H);
+  }
+  if (drag) {
+    g.setLineDash([]);
+    g.fillStyle = '#7dd3fc55';
+    for (const ax of [.1, .5, .9]) for (const ay of [.12, .5, .88]) { g.beginPath(); g.arc(ax * W, ay * H, W / 150, 0, 7); g.fill(); }
+    g.strokeStyle = '#7dd3fc';
+    g.setLineDash([W / 60, W / 90]);
+    if (drag.snapX !== null) { g.beginPath(); g.moveTo(drag.snapX * W, 0); g.lineTo(drag.snapX * W, H); g.stroke(); }
+    if (drag.snapY !== null) { g.beginPath(); g.moveTo(0, drag.snapY * H); g.lineTo(W, drag.snapY * H); g.stroke(); }
+  }
+  g.restore();
+}
+
+function snapAxis(value, anchors, enabled) {
+  if (!enabled) return null;
+  let best = null, gap = SNAP;
+  for (const a of anchors) if (Math.abs(a - value) < gap) { gap = Math.abs(a - value); best = a; }
+  return best;
+}
+
+function pointerPosition(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+}
+
+function captionAt(point) {
+  let best = null, nearest = Infinity;
+  for (const c of activeCues(video.currentTime)) {
+    const b = boxes.get(c);
+    if (!b || Math.abs(point.x - b.x) > b.w / 2 || Math.abs(point.y - b.y) > b.h / 2) continue;
+    const d = Math.hypot(point.x - b.x, point.y - b.y);
+    if (d < nearest) { nearest = d; best = c; }
+  }
+  return best;
+}
+
+function cueCenter(cue) {
+  const b = boxes.get(cue);
+  return { x: cue.x ?? (cue.title ? .5 : settings.posX), y: cue.y ?? (cue.title ? .16 : settings.posY), b };
+}
+
+function anchorTo(ax, ay) {
+  const reference = selected || activeCues(video.currentTime).find(c => !c.title) || cues.find(c => boxes.has(c) && !c.title);
+  const b = reference && boxes.get(reference);
+  const w = b ? b.w : .6, h = b ? b.h : .1;
+  const x = ax === 0 ? .06 + w / 2 : ax === 1 ? .5 : .94 - w / 2;
+  const y = ay === 0 ? .06 + h / 2 : ay === 1 ? .5 : .94 - h / 2;
+  if (selected) { selected.x = clamp(x, .02, .98); selected.y = clamp(y, .02, .98); }
+  else { settings.posX = clamp(x, .02, .98); settings.posY = clamp(y, .02, .98); syncSettingInputs(); }
+  changed();
+}
+
+function syncSettingInputs() {
+  for (const input of document.querySelectorAll('[data-s]')) {
+    const key = input.dataset.s;
+    if (input.type === 'checkbox') input.checked = settings[key]; else input.value = settings[key];
+  }
 }
 
 const clock = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}`;
@@ -390,7 +508,7 @@ function frameLoop() {
     drawPreview();
     $('seek').value = video.currentTime;
     $('clock').textContent = `${clock(video.currentTime)} / ${clock(info.duration)}`;
-    $('play').textContent = video.paused ? '▶' : '❚❚';
+    $('play').dataset.state = video.paused ? 'paused' : 'playing';
   }
   requestAnimationFrame(frameLoop);
 }
@@ -461,14 +579,19 @@ function renderList() {
   const scroll = $('list').scrollTop;
   nodes.clear(); liveKey = null;
   $('list').replaceChildren(...cues.map(cue => {
-    const time = key => el('input', { type: 'number', step: .1, min: 0, value: +cue[key].toFixed(2), onchange: e => {
-      cue[key] = Math.max(0, +e.target.value || 0);
-      if (cue.end <= cue.start) cue.end = cue.start + .5;
-      renderList(); changed();
-    } });
+    const time = key => {
+      const input = el('input', { type: 'number', step: .1, min: 0, value: +cue[key].toFixed(2), onchange: e => {
+        cue[key] = Math.max(0, +e.target.value || 0);
+        if (cue.end <= cue.start) cue.end = cue.start + .5;
+        renderList(); changed();
+      } });
+      setTip(input, key === 'start' ? T.tip_cueStart : T.tip_cueEnd);
+      return input;
+    };
     const preset = el('select', { onchange: e => { cue.preset = e.target.value; changed(); } },
       el('option', { value: '', textContent: T.same }), ...PRESETS.map(p => el('option', { value: p.id, textContent: p.name })));
     preset.value = cue.preset || '';
+    setTip(preset, T.tip_cuePreset);
     const node = el('div', { className: 'cue' + (cue === selected ? ' selected' : '') },
       el('div', { className: 'row' }, time('start'), '→', time('end'), cue.title ? el('small', { textContent: T.free }) : ''),
       el('textarea', { rows: 2, value: cue.text, oninput: e => { cue.text = e.target.value; changed(); } }),
@@ -479,6 +602,8 @@ function renderList() {
           if (selected === cue) selected = null;
           renderList(); changed();
         } })));
+    setTip(node.querySelector('.below'), T.tip_below);
+    setTip(node.querySelector('.delete'), T.tip_delete);
     let wasSelected = false;
     node.addEventListener('pointerdown', () => { wasSelected = selected === cue; });
     node.addEventListener('click', e => {
@@ -490,6 +615,7 @@ function renderList() {
     return node;
   }));
   $('list').scrollTop = scroll;
+  $('count').textContent = cues.length;
 }
 
 function addCue(title, at) {
@@ -525,8 +651,74 @@ function bindSettings() {
 }
 
 function renderPresets() {
-  $('presets').replaceChildren(...PRESETS.map(p => el('button', { textContent: p.name, className: p.id === settings.preset ? 'on' : '',
-    onclick: () => { settings.preset = p.id; renderPresets(); changed(); } })));
+  $('presets').replaceChildren(...PRESETS.map(p => {
+    const b = el('button', { className: p.id === settings.preset ? 'on' : '', onclick: () => { settings.preset = p.id; renderPresets(); changed(); } },
+      el('i', { style: `background:${p.accent}` }), p.name);
+    setTip(b, fmt(T.tip_preset, p.name));
+    return b;
+  }));
+}
+
+const tipBox = () => $('tip');
+let tipTimer, tipTarget;
+
+function setTip(node, text) { if (node && text) node.dataset.tip = text; }
+
+function showTip(target) {
+  const box = tipBox();
+  box.textContent = target.dataset.tip;
+  box.hidden = false;
+  const r = target.getBoundingClientRect(), b = box.getBoundingClientRect();
+  let y = r.top - b.height - 8;
+  if (y < 8) y = r.bottom + 8;
+  box.style.left = `${clamp(r.left + r.width / 2 - b.width / 2, 8, innerWidth - b.width - 8)}px`;
+  box.style.top = `${clamp(y, 8, innerHeight - b.height - 8)}px`;
+}
+
+function hideTip() {
+  clearTimeout(tipTimer);
+  tipBox().hidden = true;
+  tipTarget = null;
+}
+
+function applyTips() {
+  for (const e of document.querySelectorAll('[id]')) setTip(e.closest('label.button') || e, T['tip_' + e.id]);
+  for (const e of document.querySelectorAll('[data-s]')) {
+    const key = e.dataset.s;
+    setTip(e.closest('label') || e, T['tip_s_' + key] || (key.startsWith('crop') ? T.tip_s_crop : ''));
+  }
+  for (const e of document.querySelectorAll('[data-tab]')) setTip(e, T['tip_tab_' + e.dataset.tab]);
+  for (const e of document.querySelectorAll('[data-anchor]')) setTip(e, T.tip_anchor);
+  document.addEventListener('pointerover', e => {
+    const t = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (t === tipTarget) return;
+    hideTip();
+    if (!t) return;
+    tipTarget = t;
+    tipTimer = setTimeout(() => showTip(t), 350);
+  });
+  document.addEventListener('pointerdown', hideTip);
+  document.addEventListener('scroll', hideTip, true);
+  document.addEventListener('focusin', e => {
+    const t = e.target.closest('[data-tip]');
+    if (t && e.target.matches(':focus-visible')) { tipTarget = t; showTip(t); }
+  });
+  document.addEventListener('focusout', hideTip);
+}
+
+const storedTab = () => { try { return localStorage.getItem('clipknife.tab') || 'style'; } catch (e) { return 'style'; } };
+
+function showTab(name) {
+  if (!document.querySelector(`[data-panel="${name}"]`)) name = 'style';
+  for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.panel !== name;
+  try { localStorage.setItem('clipknife.tab', name); } catch (e) {}
+}
+
+function fillKeys() {
+  const rows = [['Space / K', 'k_play'], ['J / L', 'k_jump'], ['← / →', 'k_frame'], ['Shift + ← / →', 'k_second'], ['[ / ]', 'k_cue'], ['N', 'k_new'], ['M', 'k_mute'], ['G', 'k_drag'], ['F', 'k_full'], ['?', 'k_help']];
+  $('keys').replaceChildren(...rows.map(([keys, text]) => el('tr', {},
+    el('td', {}, ...keys.split(' ').map(k => k === '/' || k === '+' ? ` ${k} ` : el('kbd', { textContent: k }))), el('td', { textContent: T[text] }))));
 }
 
 function setTrim(start, end) {
@@ -573,6 +765,7 @@ function fontRow(family, kind) {
   const sample = el('span', { className: 'sample', textContent: cues.find(c => !c.title)?.text.slice(0, 28) || T.sample });
   const row = el('button', { className: 'font' + (settings.font === family ? ' on' : ''), onclick: () => chooseFont(family).then(renderFonts) },
     el('b', { textContent: family }), sample);
+  setTip(row, fmt(T.tip_font, family));
   row.dataset.family = family;
   if (kind === 'installed') sample.style.fontFamily = `"${family}"`;
   else if (loadedFonts.has(family)) sample.style.fontFamily = `"${family}"`;
@@ -683,7 +876,7 @@ async function readText(file) {
 function setVolume() {
   video.volume = +$('volume').value;
   video.muted = video.volume === 0 ? true : video.muted;
-  $('mute').textContent = video.muted ? '🔇' : '🔊';
+  $('mute').dataset.state = video.muted ? 'muted' : 'sound';
   try { localStorage.setItem('clipknife.volume', String(video.volume)); } catch (e) {}
 }
 
@@ -693,7 +886,9 @@ async function init() {
   document.documentElement.lang = info.language;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-p]')) e.placeholder = T[e.dataset.p];
-  for (const e of document.querySelectorAll('[data-title]')) e.title = T[e.dataset.title];
+  applyTips();
+  showTab(storedTab());
+  $('loop').setAttribute('aria-pressed', String(!!settings.loop));
   $('name').textContent = info.name;
   settings.end = info.duration;
   try {
@@ -736,12 +931,14 @@ async function init() {
   $('mute').onclick = () => { video.muted = !video.muted; setVolume(); };
   $('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else $('view').requestFullscreen(); };
   addEventListener('keydown', e => {
-    if (e.target.closest('input, textarea, select, button')) {
+    if (e.target.closest('textarea, select, input:not([type=range]):not([type=checkbox]):not([type=color])')) {
       if (e.key === 'Escape') e.target.blur();
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (e.target.matches('input[type=range]') && k.startsWith('arrow')) return;
+    if (e.code === 'Space' && e.target.closest('button, input')) return;
     if (e.code === 'Space' || k === 'k') { e.preventDefault(); $('play').click(); }
     else if (k === 'n') { e.preventDefault(); addCue(false); }
     else if (k === 'j') nudge(-5);
@@ -751,8 +948,19 @@ async function init() {
     else if (k === '[') jumpCue(-1);
     else if (k === ']') jumpCue(1);
     else if (k === 'm') $('mute').click();
+    else if (k === 'g') $('dragMode').click();
     else if (k === 'f') $('full').click();
+    else if (k === '?') $('helpDialog').showModal();
   });
+  $('loop').onclick = () => {
+    settings.loop = !settings.loop;
+    $('loop').setAttribute('aria-pressed', String(settings.loop));
+    changed();
+  };
+  $('help').onclick = () => $('helpDialog').showModal();
+  $('helpClose').onclick = () => $('helpDialog').close();
+  fillKeys();
+  for (const b of document.querySelectorAll('.tab')) b.onclick = () => showTab(b.dataset.tab);
   $('setStart').onclick = () => setTrim(video.currentTime, settings.end);
   $('setEnd').onclick = () => setTrim(settings.start, video.currentTime);
   $('resetTrim').onclick = () => setTrim(0, info.duration);
@@ -793,17 +1001,54 @@ async function init() {
     e.target.value = '';
     if (file) await uploadFont(file).catch(x => { $('fontStatus').textContent = x.message; });
   };
-  let dragging = false;
-  const drag = e => {
-    if (!dragging || !selected) return;
-    const r = canvas.getBoundingClientRect();
-    selected.x = clamp((e.clientX - r.left) / r.width, .05, .95);
-    selected.y = clamp((e.clientY - r.top) / r.height, .03, .97);
+  canvas.onpointerdown = e => {
+    if (!settings.dragMode || exporting) return;
+    const point = pointerPosition(e), cue = captionAt(point);
+    if (!cue) return;
+    select(cue);
+    nodes.get(cue)?.scrollIntoView({ block: 'nearest' });
+    const c = cueCenter(cue);
+    drag = { cue, dx: c.x - point.x, dy: c.y - point.y, snapX: null, snapY: null };
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = 'grabbing';
+  };
+  canvas.onpointermove = e => {
+    const point = pointerPosition(e);
+    if (!drag) {
+      hoverCue = settings.dragMode && !exporting ? captionAt(point) : null;
+      canvas.style.cursor = hoverCue ? 'grab' : 'default';
+      return;
+    }
+    const b = boxes.get(drag.cue);
+    let x = point.x + drag.dx, y = point.y + drag.dy;
+    drag.snapX = snapAxis(x, ANCHOR_X, !e.shiftKey);
+    drag.snapY = snapAxis(y, ANCHOR_Y, !e.shiftKey);
+    if (drag.snapX !== null) x = drag.snapX;
+    if (drag.snapY !== null) y = drag.snapY;
+    const hw = b ? b.w / 2 : .05, hh = b ? b.h / 2 : .03;
+    drag.cue.x = clamp(x, Math.min(.5, hw), Math.max(.5, 1 - hw));
+    drag.cue.y = clamp(y, Math.min(.5, hh), Math.max(.5, 1 - hh));
     changed();
   };
-  canvas.onpointerdown = e => { dragging = true; canvas.setPointerCapture(e.pointerId); drag(e); };
-  canvas.onpointermove = drag;
-  canvas.onpointerup = () => { dragging = false; };
+  const release = () => { drag = null; canvas.style.cursor = hoverCue ? 'grab' : 'default'; };
+  canvas.onpointerup = release;
+  canvas.onpointercancel = release;
+  canvas.onpointerleave = () => { hoverCue = null; if (!drag) canvas.style.cursor = 'default'; };
+  $('dragMode').setAttribute('aria-pressed', String(settings.dragMode));
+  $('dragMode').onclick = () => {
+    settings.dragMode = !settings.dragMode;
+    $('dragMode').setAttribute('aria-pressed', String(settings.dragMode));
+    canvas.style.cursor = 'default';
+    changed();
+  };
+  for (const b of document.querySelectorAll('[data-anchor]')) {
+    const [ax, ay] = b.dataset.anchor.split(',').map(Number);
+    b.onclick = () => anchorTo(ax, ay);
+  }
+  $('resetPosition').onclick = () => {
+    if (selected) { delete selected.x; delete selected.y; } else { settings.posX = .5; settings.posY = .72; syncSettingInputs(); }
+    changed();
+  };
   $('export').onclick = exportVideo;
   $('cancel').onclick = () => { abort = true; };
   $('reveal').onclick = () => api('/api/reveal', '');

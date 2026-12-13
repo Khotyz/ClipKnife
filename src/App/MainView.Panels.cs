@@ -26,6 +26,7 @@ namespace ClipKnife.App
             d.Resources.MergedDictionaries.Add(Window.Resources);
             d.SetResourceReference(Control.BackgroundProperty, "Bg");
             d.SetResourceReference(Control.ForegroundProperty, "Text");
+            TitleBar.Apply(d);
             d.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; d.Close(); } };
             return d;
         }
@@ -291,6 +292,28 @@ namespace ClipKnife.App
                 prefix = "";
                 Status("queue_stopped", queue.Count);
             });
+        }
+
+        bool Message(string text, bool question, bool error)
+        {
+            var d = Dialog("ClipKnife", 460, 200);
+            d.SizeToContent = SizeToContent.Height;
+            d.MinHeight = 150;
+            d.ResizeMode = ResizeMode.NoResize;
+            var body = Line(text, false, new Thickness(0));
+            body.FontSize = 14;
+            StackPanel buttons;
+            Frame(d, new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 360 }, out buttons);
+            bool result = false;
+            if (question)
+            {
+                var yes = Action_(buttons, T_("yes"), () => { result = true; d.Close(); });
+                yes.IsDefault = true;
+                Action_(buttons, T_("no"), d.Close).IsCancel = true;
+            }
+            else Action_(buttons, T_("ok"), d.Close).IsDefault = true;
+            Open(d);
+            return result;
         }
 
         string AskName(string current)

@@ -42,6 +42,7 @@ namespace ClipKnife.App
         {
             var launch = LaunchArgs.Parse(args, Tools);
             using (var s = Resource("MainWindow.xaml")) Window = (Window)XamlReader.Load(s);
+            TitleBar.Apply(Window);
             settings = Settings.Load(appDir);
             ff = FFmpegSetup.Locate(appDir);
             history = new History(settings.Folder);
@@ -103,12 +104,7 @@ namespace ClipKnife.App
             Click("OpenStudio", OpenStudio);
             Click("UpdateButton", ApplyUpdate);
 
-            foreach (int mb in new[] { 10, 20, 25, 30, 50, 180, 500 })
-            {
-                int v = mb;
-                Click("Preset" + mb, () => { E<TextBox>("CmSize").Text = v.ToString(); E<RadioButton>("CmMB").IsChecked = true; Estimate(); });
-            }
-            E<TextBox>("CmSize").TextChanged += (s, e) => Estimate();
+            E<TextBox>("CmSize").TextChanged += (s, e) => { Estimate(); };
             foreach (var n in new[] { "CmMB", "CmGB", "CmH264", "CmHevc", "CmAv1", "CmScale" })
                 E<ToggleButton>(n).Click += (s, e) => Estimate();
 
@@ -126,6 +122,7 @@ namespace ClipKnife.App
             WireExtras();
             WireCrop();
             WireEncoderBox();
+            WireSettings();
             foreach (var n in new[] { "CrMp4", "CrMkv" }) E<RadioButton>(n).Checked += (s, e) => SuggestOutput();
 
             Click("MgAdd", () => AddToMerge(PickFiles(true)));
@@ -204,7 +201,7 @@ namespace ClipKnife.App
             catch (Exception) { }
             if (!(light is int) || (int)light == 0) return;
             string[,] colors = { { "Bg", "#F5F5F7" }, { "Side", "#EAEAEE" }, { "Text", "#1A1A1A" }, { "Sub", "#A0000000" },
-                { "CardBg", "#FFFFFF" }, { "Line", "#22000000" }, { "Ctl", "#0A000000" }, { "Hover", "#14000000" } };
+                { "CardBg", "#FFFFFF" }, { "Panel", "#FFFFFF" }, { "Line", "#22000000" }, { "Ctl", "#0A000000" }, { "Hover", "#14000000" } };
             for (int i = 0; i < colors.GetLength(0); i++)
                 Window.Resources[colors[i, 0]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i, 1]));
         }
@@ -218,13 +215,17 @@ namespace ClipKnife.App
             ShowInfo();
             Estimate();
             FillEncoderBox();
+            FillPlatformBox();
             ShowFFmpegState();
+            ApplyTips(Window);
             ShowQueueCount();
             ShowShellButton();
             ShowThumbnailHint();
             DrawCrop();
             Status("st_ready");
         }
+
+        static readonly string[] PresetTools = { "Compress", "Vertical", "Gif", "Audio", "Convert", "Adjust" };
 
         void SelectTool(string name)
         {
@@ -238,7 +239,7 @@ namespace ClipKnife.App
             E<StackPanel>("OutArea").Visibility = own;
             E<Button>("Go").Visibility = own;
             E<Button>("Enqueue").Visibility = own;
-            E<Border>("PresetBar").Visibility = own;
+            E<Border>("PresetBar").Visibility = own == Visibility.Visible && Array.IndexOf(PresetTools, name) >= 0 ? Visibility.Visible : Visibility.Collapsed;
             E<Button>("Reveal").Visibility = Visibility.Collapsed;
             ListPresets(null);
             UpdateThumbnails();
@@ -257,12 +258,15 @@ namespace ClipKnife.App
         {
             if (ff == null) return;
             E<TextBlock>("FfState").Text = T_(ff.Found ? "st_ff_ok" : "st_ff_missing");
+            var dot = E<System.Windows.Shapes.Ellipse>("StatusDot");
+            dot.Fill = new SolidColorBrush(ff.Found ? Color.FromRgb(0x6B, 0x6C, 0x75) : Color.FromRgb(0xEF, 0x44, 0x44));
             E<Button>("FfDownload").Visibility = ff.Found ? Visibility.Collapsed : Visibility.Visible;
             var label = E<TextBlock>("GpuState");
             if (!ff.Found) { label.Text = ""; return; }
             if (gpu.Count < 3) { label.Text = T_("gpu_checking"); return; }
             string summary = encoders.Summary();
             label.Text = summary.Length > 0 ? T_("gpu_ok", summary) : T_("gpu_none");
+            dot.Fill = new SolidColorBrush(summary.Length > 0 ? Color.FromRgb(0x4A, 0xDE, 0x80) : Color.FromRgb(0xF5, 0xB3, 0x42));
         }
 
         void RefreshFFmpeg()
@@ -290,6 +294,55 @@ namespace ClipKnife.App
             E<RadioButton>("CmAv1").Visibility = gpu[Codec.Av1] ? Visibility.Visible : Visibility.Collapsed;
             if (!gpu[Codec.Av1] && On("CmAv1")) E<RadioButton>("CmHevc").IsChecked = true;
             ShowFFmpegState();
+        }
+
+        static readonly KeyValuePair<string, int>[] Platforms =
+        {
+            new KeyValuePair<string, int>("Discord 10 MB", 10), new KeyValuePair<string, int>("Discord 20 MB", 20),
+            new KeyValuePair<string, int>("Email 25 MB", 25), new KeyValuePair<string, int>("Steam 30 MB", 30),
+            new KeyValuePair<string, int>("Nitro Basic 50 MB", 50), new KeyValuePair<string, int>("WhatsApp 180 MB", 180),
+            new KeyValuePair<string, int>("Nitro 500 MB", 500)
+        };
+
+        void FillPlatformBox()
+        {
+            var panel = E<WrapPanel>("PlatformPanel");
+            panel.Children.Clear();
+            foreach (var p in Platforms)
+            {
+                int size = p.Value;
+                var button = new Button { Content = p.Key, Margin = new Thickness(0, 0, 8, 8), ToolTip = T_("tip_Platform", size) };
+                button.Click += (s, e) =>
+                {
+                    E<RadioButton>("CmMB").IsChecked = true;
+                    E<TextBox>("CmSize").Text = size.ToString();
+                    E<RadioButton>("CmH264").IsChecked = true;
+                    E<RadioButton>("CmMp4").IsChecked = true;
+                    E<CheckBox>("CmScale").IsChecked = true;
+                    Toggles();
+                    Estimate();
+                };
+                panel.Children.Add(button);
+            }
+        }
+
+        DateTime settingsClosed = DateTime.MinValue;
+
+        void CloseSettings() { E<Popup>("SettingsPopup").IsOpen = false; }
+
+        void WireSettings()
+        {
+            var popup = E<Popup>("SettingsPopup");
+            popup.Closed += (s, e) => settingsClosed = DateTime.UtcNow;
+            Click("SettingsButton", () =>
+            {
+                if ((DateTime.UtcNow - settingsClosed).TotalMilliseconds < 250) return;
+                popup.IsOpen = true;
+            });
+            var auto = E<CheckBox>("AutoUpdateBox");
+            auto.IsChecked = settings.Get("auto_update", "1") == "1";
+            auto.Click += (s, e) => { settings.Set("auto_update", auto.IsChecked == true ? "1" : "0"); settings.Save(); };
+            Click("ShellUpdate", () => { CloseSettings(); InstallModernMenu(); });
         }
 
         bool fillingEncoders;
@@ -340,7 +393,7 @@ namespace ClipKnife.App
 
         void DownloadFFmpeg()
         {
-            if (running != null || !Ask(T_("ff_ask"))) return;
+            if (running != null) return;
             RunInBackground(ctx => FFmpegSetup.Download(appDir, ctx), () => { Status("ff_done"); RefreshFFmpeg(); LoadPending(); UpdateThumbnails(); });
         }
 
@@ -593,7 +646,7 @@ namespace ClipKnife.App
                 box.Visibility = Visibility.Visible;
                 OpenAppWindow(studio.Url);
             }
-            catch (Exception ex) { Fail("err_generic"); MessageBox.Show(Window, ex.Message, "ClipKnife"); }
+            catch (Exception ex) { Fail("err_generic"); Show(ex.Message, MessageBoxImage.Error); }
         }
 
         string studioVideo;
@@ -833,12 +886,12 @@ namespace ClipKnife.App
 
         bool Ask(string text)
         {
-            return Modal(() => MessageBox.Show(Window, text, "ClipKnife", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+            return Message(text, true, false);
         }
 
         void Show(string text, MessageBoxImage icon)
         {
-            Modal(() => MessageBox.Show(Window, text, "ClipKnife", MessageBoxButton.OK, icon));
+            Message(text, false, icon == MessageBoxImage.Error);
         }
 
         T Modal<T>(Func<T> show)
