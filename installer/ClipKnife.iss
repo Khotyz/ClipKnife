@@ -46,6 +46,7 @@ Name: "{autodesktop}\ClipKnife"; Filename: "{app}\ClipKnife.exe"; Tasks: desktop
 Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Compress"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Convert"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Audio"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\ClipKnife.Crop"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\ClipKnife"; Flags: dontcreatekey uninsdeletekey
 
 [UninstallRun]

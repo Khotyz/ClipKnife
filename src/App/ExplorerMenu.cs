@@ -54,6 +54,7 @@ namespace ClipKnife.App
                     key.SetValue("Exe", exe);
                     key.SetValue(verb.Name, shown ? 1 : 0, RegistryValueKind.DWord);
                     key.SetValue(verb.Name + ".Label", Strings.Get(verb.Label));
+                    key.SetValue(verb.Name + ".Types", ShellVerbs.TypeList(verb));
                 }
             }
             if (!on && !modern) Registry.CurrentUser.DeleteSubKeyTree(ShellVerbs.Settings, false);
@@ -66,6 +67,7 @@ namespace ClipKnife.App
             {
                 key.SetValue("", Strings.Get(verb.Label));
                 key.SetValue("Icon", "\"" + exe + "\",0");
+                key.SetValue("AppliesTo", ShellVerbs.AppliesTo(verb));
                 using (var command = key.CreateSubKey("command")) command.SetValue("", ShellVerbs.Command(exe, verb.Tool));
             }
         }

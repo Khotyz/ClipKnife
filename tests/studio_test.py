@@ -8,8 +8,8 @@ work = tempfile.mkdtemp()
 shots = sys.argv[1] if len(sys.argv) > 1 else work
 os.makedirs(shots, exist_ok=True)
 video, srt, exe = (os.path.join(work, n) for n in ('talk.webm', 'subs.srt', 'host.exe'))
-subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1280x720:r=30:d=6',
-                '-f', 'lavfi', '-i', 'sine=d=6', '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8',
+subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'gradients=s=1280x720:r=30:d=6:speed=0.04:c0=0x1d2671:c1=0xc33764:c2=0xff9966:nb_colors=3',
+                '-f', 'lavfi', '-i', 'sine=d=6', '-c:v', 'libvpx-vp9', '-crf', '18', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '8',
                 '-c:a', 'libopus', '-shortest', video], check=True)
 open(srt, 'w', encoding='cp1252').write('1\n00:00:00,200 --> 00:00:03,000\nIsso é uma legenda viral de teste\n\n2\n00:00:03,100 --> 00:00:05,800\n<i>ação, coração e emoção</i>\n')
 core = [os.path.join(root, 'src/Core', f) for f in os.listdir(os.path.join(root, 'src/Core'))]
@@ -30,7 +30,7 @@ try:
         page.wait_for_function('cues.length === 2')
         assert page.evaluate('cues[1].text') == 'ação, coração e emoção'
         ids = page.evaluate('PRESETS.map(p => p.id)')
-        assert len(ids) == 23 and len(set(ids)) == 23
+        assert len(ids) == 27 and len(set(ids)) == 27
         page.evaluate('video.currentTime = 1.5')
         page.wait_for_function('!video.seeking')
         for i in ids:
@@ -41,7 +41,11 @@ try:
         page.hover('#play')
         page.wait_for_selector('#tip:not([hidden])')
         assert 'Space or K' in page.inner_text('#tip')
+        page.evaluate('document.querySelector("[data-s=scale]").scrollIntoView({block: "center"})')
+        page.mouse.move(5, 400)
+        page.wait_for_timeout(600)
         page.hover('[data-s=scale]')
+        page.mouse.move(page.evaluate('document.querySelector("[data-s=scale]").getBoundingClientRect().x + 20'), page.evaluate('document.querySelector("[data-s=scale]").getBoundingClientRect().y + 6'), steps=4)
         page.wait_for_function('document.getElementById("tip").textContent.includes("bigger or smaller")')
         page.mouse.move(5, 400)
         page.wait_for_selector('#tip', state='hidden')
@@ -195,6 +199,20 @@ try:
         assert page.evaluate('settings.dragMode') is False
         page.click('#dragMode')
         page.screenshot(path=os.path.join(shots, 'drag.png'))
+        for mode in ['soft', 'drop', 'glow', 'none']:
+            page.select_option('[data-s=shadow]', mode)
+        page.select_option('[data-s=shadow]', 'soft')
+        for shape in ['box', 'rounded', 'pill']:
+            page.select_option('[data-s=backdrop]', shape)
+            page.evaluate('drawPreview()')
+        page.check('[data-s=outlineOn]')
+        page.evaluate('settings.dragMode = false; selected = null; video.currentTime = cues[0].start + .1; drawPreview()')
+        page.screenshot(path=os.path.join(shots, 'fx.png'))
+        page.evaluate('settings.dragMode = false; selected = null; settings.preset = "pop"; settings.shadow = "soft"; settings.backdrop = "preset"; renderPresets(); setTrim(0, 6); video.pause(); video.currentTime = 1.0; drawPreview()')
+        page.wait_for_function('!video.seeking')
+        page.evaluate('document.querySelectorAll("*").forEach(e => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.children.length === 0 && /^Saved:/.test(e.textContent)) e.textContent = ""; })')
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.path.join(shots, 'readme_studio.png'))
         assert not errors, errors
         browser.close()
     print('STUDIO TEST PASSED', shots)

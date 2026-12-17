@@ -6,10 +6,12 @@ namespace ClipKnife.Core
     {
         public const int Count = 8;
 
-        public static double[] Times(double duration)
+        public static double[] Times(double duration) { return Times(duration, Count); }
+
+        public static double[] Times(double duration, int count)
         {
-            var t = new double[Count];
-            for (int i = 0; i < Count; i++) t[i] = System.Math.Floor(duration * (i + 0.5) / Count * 10) / 10;
+            var t = new double[count];
+            for (int i = 0; i < count; i++) t[i] = System.Math.Floor(duration * (i + 0.5) / count * 10) / 10;
             return t;
         }
 

@@ -18,6 +18,7 @@ namespace ClipKnife.App
         {
             if (Strings.Has("tip_" + name)) return "tip_" + name;
             if (name.StartsWith("CrA")) return "tip_CrAspect";
+            if (name == "TrBack1" || name == "TrBackF" || name == "TrFwdF" || name == "TrFwd1") return "tip_TrNudge";
             if (Regex.IsMatch(name, "^Au(M4a|Wav|Flac|Opus|Aac)$")) return "tip_AuFormat";
             foreach (var pattern in TipFamilies)
             {

@@ -41,7 +41,12 @@ const TEXT = {
     tip_export: 'Render the captions and save the video', tip_cancel: 'Stop the export', tip_reveal: 'Show the exported file in its folder', tip_summary: 'What the exported file will be',
     tip_preset: 'Apply the {0} look to all captions', tip_cueStart: 'When this caption appears, in seconds', tip_cueEnd: 'When this caption disappears, in seconds', tip_cuePreset: 'Use another preset only for this caption',
     tip_below: 'Add a caption right after this one', tip_delete: 'Delete this caption', tip_font: 'Use {0} for the captions',
-    posX: 'Horizontal position', posTitle: 'Position', resetPosition: 'Reset position',
+    posX: 'Horizontal position',     fxTitle: 'Outline, shadow and background', outlineOn: 'Custom outline color', shadow: 'Shadow', shadowPreset: 'Preset default', shadowNone: 'None', shadowSoft: 'Soft (modern)', shadowDrop: 'Hard drop', shadowGlow: 'Glow',
+    shadowAmount: 'Shadow strength', backdrop: 'Background', backdropPreset: 'Preset default', backdropNone: 'None', backdropBox: 'Box', backdropRounded: 'Rounded box', backdropPill: 'Pill per line',
+    backdropColor: 'Background color', backdropOpacity: 'Background opacity',
+    tip_s_outlineOn: 'Use your own outline color instead of the preset one', tip_s_outlineColor: 'Outline color', tip_s_shadow: 'Shadow style behind the text or background. Soft is a layered, modern shadow',
+    tip_s_shadowAmount: 'How big and dark the shadow is', tip_s_backdrop: 'Draw a box behind the caption to keep it readable on busy video', tip_s_backdropColor: 'Background color', tip_s_backdropOpacity: 'How solid the background is',
+    posTitle: 'Position', resetPosition: 'Reset position',
     tip_dragMode: 'Drag captions directly on the video. Hold Shift to move freely, without snapping', tip_resetPosition: 'Put the selected caption back at the default position. With none selected, resets the default position',
     tip_anchor: 'Place the caption here. With a caption selected it moves only that one, otherwise it moves them all', tip_s_posX: 'Moves captions left or right',
     pasteTitle: 'Paste a transcript', pasteHint: 'Accepts SRT, VTT, lines like [00:01:02.500 --> 00:01:05.000] text, lines starting with a time (00:12 text), speaker lines such as Speaker 1 (00:12): text, or plain text that is spread evenly across the trim.',
@@ -87,7 +92,12 @@ const TEXT = {
     tip_export: 'Renderiza as legendas e salva o vídeo', tip_cancel: 'Interrompe a exportação', tip_reveal: 'Mostra o arquivo exportado na pasta', tip_summary: 'Como será o arquivo exportado',
     tip_preset: 'Aplica o visual {0} em todas as legendas', tip_cueStart: 'Quando esta legenda aparece, em segundos', tip_cueEnd: 'Quando esta legenda some, em segundos', tip_cuePreset: 'Usa outro preset só nesta legenda',
     tip_below: 'Adiciona uma legenda logo depois desta', tip_delete: 'Apaga esta legenda', tip_font: 'Usar {0} nas legendas',
-    posX: 'Posição horizontal', posTitle: 'Posição', resetPosition: 'Restaurar posição',
+    posX: 'Posição horizontal',     fxTitle: 'Contorno, sombra e fundo', outlineOn: 'Cor de contorno própria', shadow: 'Sombra', shadowPreset: 'Padrão do preset', shadowNone: 'Nenhuma', shadowSoft: 'Suave (moderna)', shadowDrop: 'Projetada dura', shadowGlow: 'Brilho',
+    shadowAmount: 'Força da sombra', backdrop: 'Fundo', backdropPreset: 'Padrão do preset', backdropNone: 'Nenhum', backdropBox: 'Caixa', backdropRounded: 'Caixa arredondada', backdropPill: 'Pílula por linha',
+    backdropColor: 'Cor do fundo', backdropOpacity: 'Opacidade do fundo',
+    tip_s_outlineOn: 'Usa uma cor de contorno sua no lugar da do preset', tip_s_outlineColor: 'Cor do contorno', tip_s_shadow: 'Estilo da sombra atrás do texto ou do fundo. Suave é uma sombra moderna em camadas',
+    tip_s_shadowAmount: 'Tamanho e intensidade da sombra', tip_s_backdrop: 'Desenha uma caixa atrás da legenda para ler bem em vídeos movimentados', tip_s_backdropColor: 'Cor do fundo', tip_s_backdropOpacity: 'Quão sólido é o fundo',
+    posTitle: 'Posição', resetPosition: 'Restaurar posição',
     tip_dragMode: 'Arraste as legendas direto no vídeo. Segure Shift para mover livremente, sem encaixe', tip_resetPosition: 'Volta a legenda selecionada para a posição padrão. Sem nenhuma selecionada, restaura a posição padrão',
     tip_anchor: 'Coloca a legenda aqui. Com uma legenda selecionada move só ela, senão move todas', tip_s_posX: 'Move as legendas para a esquerda ou direita',
     pasteTitle: 'Colar uma transcrição', pasteHint: 'Aceita SRT, VTT, linhas como [00:01:02.500 --> 00:01:05.000] texto, linhas que começam com o tempo (00:12 texto), linhas de falante como Falante 1 (00:12): texto, ou texto simples, que é distribuído igualmente pelo corte.',
@@ -108,7 +118,8 @@ let lastTime = 0, liveKey = '';
 let info, T = TEXT.en, cues = [], selected = null, exporting = false, abort = false, saveTimer;
 let fontCatalog = { installed: [], popular: [], saved: [] };
 const settings = { preset: 'pop', scale: 1, posX: .5, posY: .72, dragMode: true, words: 0, custom: false, color: '#ffffff', accent: '#ffe600',
-  font: '', fontBold: true, caseMode: 'preset', outline: 1,
+  font: '', fontBold: true, caseMode: 'preset', outline: 1, outlineOn: false, outlineColor: '#000000',
+  shadow: 'preset', shadowAmount: 1, backdrop: 'preset', backdropColor: '#000000', backdropOpacity: .55,
   format: '9:16', fit: 'blur', zoom: 1.18, panX: 0, panY: 0, blur: 25, cropL: 0, cropR: 0, cropT: 0, cropB: 0,
   res: 'auto', codec: 'h264', qp: '20', start: 0, end: 0, loop: true };
 
@@ -340,10 +351,25 @@ function drawCaption(g, cue, time, W, H) {
   const scaleBlock = block.scale ?? 1;
   const boxW = (Math.max(...lines.map(l => l.width)) + fs * .5) * scaleBlock, boxH = (total + fs * .2) * scaleBlock;
   boxes.set(cue, { x: px / W, y: py / H, w: boxW / W, h: boxH / H });
-  if (preset.panel) {
-    const w = Math.max(...lines.map(l => l.width)) + fs;
-    g.fillStyle = preset.panel;
-    g.beginPath(); g.roundRect(-w / 2, -total / 2 - fs * .15, w, total + fs * .3, fs * .35); g.fill();
+  const effect = shadowFilter(fs, accent);
+  const backed = settings.backdrop !== 'preset' ? settings.backdrop !== 'none' : !!preset.panel;
+  textFilter = backed ? '' : effect;
+  if (backed) {
+    g.save();
+    if (effect) g.filter = effect;
+    g.fillStyle = settings.backdrop === 'preset' ? preset.panel : rgba(settings.backdropColor, settings.backdropOpacity);
+    const shape = settings.backdrop;
+    const padX = fs * (shape === 'pill' ? .5 : .5), padY = fs * .15;
+    if (shape === 'pill') {
+      lines.forEach((line, row) => {
+        const w = line.width + padX * 2, h = lineH * .98;
+        g.beginPath(); g.roundRect(-w / 2, -total / 2 + lineH * row + (lineH - h) / 2, w, h, h / 2); g.fill();
+      });
+    } else {
+      const w = Math.max(...lines.map(l => l.width)) + padX * 2;
+      g.beginPath(); g.roundRect(-w / 2, -total / 2 - padY, w, total + padY * 2, fs * (shape === 'box' ? .1 : .35)); g.fill();
+    }
+    g.restore();
   }
   lines.forEach((line, row) => {
     let x = -line.width / 2;
@@ -361,6 +387,24 @@ function drawCaption(g, cue, time, W, H) {
   g.restore();
 }
 
+let textFilter = '';
+
+function rgba(hex, alpha) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${alpha})`;
+}
+
+function shadowFilter(fs, accent) {
+  const a = settings.shadowAmount;
+  const k = v => (v * fs * a).toFixed(2);
+  const o = v => Math.min(1, v * a).toFixed(2);
+  if (settings.shadow === 'soft') return `drop-shadow(0 ${k(.015)}px ${k(.035)}px rgba(0,0,0,${o(.5)})) drop-shadow(0 ${k(.09)}px ${k(.22)}px rgba(0,0,0,${o(.4)}))`;
+  if (settings.shadow === 'drop') return `drop-shadow(${k(.05)}px ${k(.05)}px 0 rgba(0,0,0,${o(.85)}))`;
+  if (settings.shadow === 'glow') return `drop-shadow(0 0 ${k(.1)}px ${accent}) drop-shadow(0 0 ${k(.3)}px ${rgba(accent, o(.7))})`;
+  return '';
+}
+
 function drawWord(g, text, cx, cy, width, fs, st) {
   const alpha = st.alpha ?? 1;
   if (alpha <= 0) return;
@@ -369,7 +413,10 @@ function drawWord(g, text, cx, cy, width, fs, st) {
   g.rotate(st.rot || 0);
   g.scale(st.scale ?? 1, st.scale ?? 1);
   g.globalAlpha *= alpha;
-  if (st.blur > .3) g.filter = `blur(${st.blur}px)`;
+  const filters = [];
+  if (st.blur > .3) filters.push(`blur(${st.blur}px)`);
+  if (textFilter) filters.push(textFilter);
+  if (filters.length) g.filter = filters.join(' ');
   const left = -width / 2;
   if (st.box) {
     const k = st.boxScale ?? 1;
@@ -379,19 +426,22 @@ function drawWord(g, text, cx, cy, width, fs, st) {
   let shown = text;
   if (st.reveal !== undefined) shown = text.slice(0, Math.ceil(text.length * st.reveal));
   if (st.ghost) for (const [gx, gy, color] of st.ghost) { g.fillStyle = color; g.fillText(shown, left + gx * fs, gy * fs); }
-  if (st.glow) { g.shadowColor = st.glow; g.shadowBlur = fs * st.glowSize; }
-  else if (st.shadow) {
-    g.shadowOffsetX = st.shadow[0] * fs; g.shadowOffsetY = st.shadow[1] * fs; g.shadowColor = st.shadow[2]; g.shadowBlur = st.shadow[3] * fs;
+  if (settings.shadow === 'preset') {
+    if (st.glow) { g.shadowColor = st.glow; g.shadowBlur = fs * st.glowSize; }
+    else if (st.shadow) {
+      g.shadowOffsetX = st.shadow[0] * fs; g.shadowOffsetY = st.shadow[1] * fs; g.shadowColor = st.shadow[2]; g.shadowBlur = st.shadow[3] * fs;
+    }
   }
-  const line = (st.line || 0) * settings.outline;
-  if (st.stroke && line > 0) { g.strokeStyle = st.stroke; g.lineWidth = fs * line; g.strokeText(shown, left, 0); }
+  const custom = settings.outlineOn;
+  const line = (custom ? Math.max(st.line || 0, .1) : (st.line || 0)) * settings.outline;
+  if ((custom || st.stroke) && line > 0) { g.strokeStyle = custom ? settings.outlineColor : st.stroke; g.lineWidth = fs * line; g.strokeText(shown, left, 0); }
   if (st.gradient) {
     const gr = g.createLinearGradient(0, -fs * .55, 0, fs * .55);
     gr.addColorStop(0, st.gradient[0]); gr.addColorStop(1, st.gradient[1]);
     g.fillStyle = gr;
   } else g.fillStyle = st.fill;
   g.fillText(shown, left, 0);
-  if (st.glow) g.fillText(shown, left, 0);
+  if (st.glow && settings.shadow === 'preset') g.fillText(shown, left, 0);
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 0;
   if (st.underline) { g.fillStyle = st.underline; g.fillRect(left, fs * .42, width * (st.underlineP ?? 1), fs * .09); }
   if (st.wipe > 0) {

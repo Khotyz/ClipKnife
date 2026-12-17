@@ -112,6 +112,12 @@
             <button id="resetPosition"><svg class="i"><use href="#i-reset"/></svg><span data-t="resetPosition"></span></button>
           </div>
         </div>
+        <h3 data-t="fxTitle"></h3>
+        <div class="row"><label class="check"><input data-s="outlineOn" type="checkbox"><span data-t="outlineOn"></span></label><input data-s="outlineColor" type="color"></div>
+        <label><span data-t="shadow"></span><select data-s="shadow"><option value="preset" data-t="shadowPreset"></option><option value="none" data-t="shadowNone"></option><option value="soft" data-t="shadowSoft"></option><option value="drop" data-t="shadowDrop"></option><option value="glow" data-t="shadowGlow"></option></select></label>
+        <label><span data-t="shadowAmount"></span><input data-s="shadowAmount" type="range" min="0.3" max="2" step="0.05"></label>
+        <label><span data-t="backdrop"></span><select data-s="backdrop"><option value="preset" data-t="backdropPreset"></option><option value="none" data-t="backdropNone"></option><option value="box" data-t="backdropBox"></option><option value="rounded" data-t="backdropRounded"></option><option value="pill" data-t="backdropPill"></option></select></label>
+        <div class="row"><label><span data-t="backdropColor"></span><input data-s="backdropColor" type="color"></label><label><span data-t="backdropOpacity"></span><input data-s="backdropOpacity" type="range" min="0.1" max="1" step="0.05"></label></div>
         <h3 data-t="colors"></h3>
         <label class="check"><input data-s="custom" type="checkbox"><span data-t="custom"></span></label>
         <div class="row"><label><span data-t="color"></span><input data-s="color" type="color"></label><label><span data-t="accent"></span><input data-s="accent" type="color"></label></div>

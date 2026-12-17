@@ -151,7 +151,7 @@ static class CoreTests
         var xml = new System.Xml.XmlDocument();
         xml.LoadXml(manifest);
         bool wired = manifest.Contains("Name=\"" + ShellPackage.Name + "\"") && manifest.Contains("Version=\"" + ShellPackage.Version + "\"");
-        wired = wired && manifest.Split(new[] { ShellPackage.Clsid }, StringSplitOptions.None).Length == 3
+        wired = wired && manifest.Split(new[] { ShellPackage.Clsid }, StringSplitOptions.None).Length == 2 + ShellVerbs.VideoTypes.Length + ShellVerbs.AudioTypes.Length
             && native.ToUpperInvariant().Contains("0X" + new Guid(ShellPackage.Clsid).ToString("N").Substring(0, 8).ToUpperInvariant());
         foreach (var verb in ShellVerbs.All)
         {

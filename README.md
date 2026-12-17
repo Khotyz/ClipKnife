@@ -1,15 +1,60 @@
 <p align="center"><img src="assets/logo.png" width="112" alt="ClipKnife logo"></p>
 <h1 align="center">ClipKnife</h1>
-<p align="center">A small, portable video toolkit for Windows with GPU encoding (AMD and NVIDIA) and a software fallback.<br>English and Brazilian Portuguese.</p>
+<p align="center"><b>A small, portable video toolkit for Windows.</b><br>Compress, trim, crop, convert and caption videos. GPU encoding (AMD and NVIDIA) with a software fallback.</p>
+
+<p align="center">
+  <a href="https://github.com/Khotyz/ClipKnife/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Khotyz/ClipKnife?style=for-the-badge&color=ff7a45"></a>
+  <a href="https://github.com/Khotyz/ClipKnife/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Khotyz/ClipKnife/total?style=for-the-badge&color=ff7a45"></a>
+  <a href="https://github.com/Khotyz/ClipKnife/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/Khotyz/ClipKnife/release.yml?style=for-the-badge&label=build"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/Khotyz/ClipKnife?style=for-the-badge&color=blue"></a>
+</p>
+<p align="center">
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
+  <img alt=".NET Framework 4.8" src="https://img.shields.io/badge/.NET%20Framework-4.8-512BD4?logo=dotnet&logoColor=white">
+  <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-powered-007808?logo=ffmpeg&logoColor=white">
+  <img alt="NVIDIA NVENC" src="https://img.shields.io/badge/NVIDIA-NVENC-76B900?logo=nvidia&logoColor=white">
+  <img alt="AMD AMF" src="https://img.shields.io/badge/AMD-AMF-ED1C24?logo=amd&logoColor=white">
+  <img alt="Languages" src="https://img.shields.io/badge/lang-EN%20%7C%20PT--BR-informational">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Khotyz/ClipKnife/releases/latest"><b>Download</b></a> &middot;
+  <a href="#features">Features</a> &middot;
+  <a href="#caption-studio">Caption studio</a> &middot;
+  <a href="#command-line">Command line</a> &middot;
+  <a href="#build">Build</a>
+</p>
+
+<p align="center"><img src="docs/screenshots/studio.png" alt="Caption studio" width="900"></p>
+
+## Download
+
+Get the [latest release](https://github.com/Khotyz/ClipKnife/releases/latest) and pick one:
+
+| File | For |
+|---|---|
+| `ClipKnife-Portable.exe` | Run from any folder, nothing to install |
+| `ClipKnife-Setup.exe` | Installer with Start menu entry and uninstaller |
+
+On first start ClipKnife downloads FFmpeg by itself if it is not installed. The executable is not code-signed, so Windows SmartScreen may warn on first run.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/trim.png" alt="Trim with player and timeline"><br><sub><b>Trim</b>: player, thumbnail timeline and draggable handles</sub></td>
+    <td width="50%"><img src="docs/screenshots/compress.png" alt="Compress with platform buttons"><br><sub><b>Compress</b>: fit a video under a size limit, one click per platform</sub></td>
+  </tr>
+</table>
 
 ## Features
 
 | Tool | What it does |
 |---|---|
-| Caption studio | Player with speed, frame stepping and fullscreen, SRT/VTT/TXT transcript import, 23 animated presets, any font, trim, crop, export up to 4K |
-| Compress | Fits a video under a size limit. Presets: Discord 10 / 20 MB, Email 25 MB, Steam chat 30 MB, Nitro Basic 50 MB, WhatsApp 180 MB, Nitro 500 MB |
+| Caption studio | Player, SRT/VTT/TXT transcript import, 27 animated presets, outline, shadow and background options, drag captions on the video with anchor points, any font, trim, crop, export up to 4K |
+| Compress | Fits a video under a size limit. One-click platforms (H.264, web-optimized MP4): Discord 10 / 20 MB, Email 25 MB, Steam chat 30 MB, Nitro Basic 50 MB, WhatsApp 180 MB, Nitro 500 MB |
 | Vertical 9:16 | Blurred or black background, zoom, offsets, frame preview, 10 s sample |
-| Trim | Instant lossless cut or frame-accurate re-encode |
+| Trim | Built-in player and timeline with draggable handles and frame preview. Instant lossless cut or frame-accurate re-encode |
 | Crop | Draw the area to keep over the video (free or 16:9, 9:16, 1:1, 4:3, 4:5), drag edges to resize, type exact pixels |
 | GIF | Palette-optimized GIFs |
 | Extract audio | MP3, M4A, WAV, FLAC, Opus or AAC, optional loudness normalization |
@@ -21,13 +66,14 @@ Platform limits change from time to time; you can always type a custom size. Com
 
 Also included:
 
+- **Settings flyout:** encoder, FFmpeg status, Explorer menu, language and update checks in one place, with a status dot in the sidebar
 - **Media details:** container, duration, bitrate and a table of every stream
 - **Job history:** the last 50 jobs, with Redo and Show in folder
 - **Batch queue:** line up jobs with **Queue**, reorder them and run them one after another
-- **My presets:** save the options of any tool under a name
-- **Trim thumbnails:** click a frame to set the start, right-click to set the end
+- **My presets:** save the options of a tool under a name (shown only on the tools where it makes sense)
+- **Tooltips** on every control, in English and Portuguese
 - **Time left** next to the progress percentage
-- **Explorer menu (optional):** Compress, Convert, Crop and Extract audio on the right-click menu of files, each one can be turned on or off
+- **Explorer menu (optional):** Compress, Convert, Crop and Extract audio on the right-click menu of video and audio files (not shortcuts or other files), each one can be turned on or off. ClipKnife detects it and never asks twice
 
 History is stored in `clipknife.history.json` and presets in `clipknife.presets.json`, next to `ClipKnife.ini`.
 
@@ -42,6 +88,8 @@ No certificate is added to your system. Its files are kept in `%LocalAppData%\Cl
 
 ## Keyboard shortcuts
 
+Main window:
+
 | Keys | Action |
 |---|---|
 | Ctrl+O | Open a file |
@@ -50,6 +98,7 @@ No certificate is added to your system. Its files are kept in `%LocalAppData%\Cl
 | Esc | Cancel the running job |
 | Ctrl+1 … Ctrl+9 | Switch tool |
 | Ctrl+H / Ctrl+D / Ctrl+Q | History / Details / Queue |
+| Space, Left, Right, I, O | In Trim: play, step a frame (Shift: 1 s), set start, set end |
 
 ## Command line
 
@@ -79,13 +128,10 @@ The command line does not download FFmpeg: it uses the one ClipKnife downloaded,
 - FFmpeg: an existing installation is used, otherwise ClipKnife downloads the GPL build (about 180 MB) automatically
 - Microsoft Edge or another modern browser for the caption studio
 
-## Use
+## Where files go
 
-From the [latest release](https://github.com/Khotyz/ClipKnife/releases/latest), either run `ClipKnife-Portable.exe` or install with `ClipKnife-Setup.exe`.
-If something is missing (.NET Framework 4.8 in the installer; FFmpeg or the GPU driver in the app), you are asked whether to get it now.
-FFmpeg and settings are stored next to the executable when that folder is writable,
-otherwise in `%LOCALAPPDATA%\ClipKnife`.
-The executable is not code-signed, so Windows SmartScreen may warn on first run.
+FFmpeg and settings are stored next to the executable when that folder is writable, otherwise in `%LOCALAPPDATA%\ClipKnife`.
+If .NET Framework 4.8 is missing, the installer offers to get it; the app downloads FFmpeg by itself. For hardware encoding keep your GPU driver up to date.
 
 ## Encoders
 
@@ -98,7 +144,7 @@ ClipKnife tests the encoders your FFmpeg offers when it starts and uses the best
 | 3 | Software: x264, x265, SVT-AV1 or libaom |
 
 If the chosen vendor has no working encoder for a codec, that codec falls back to the next one, so an NVIDIA or AMD
-card never blocks a codec it cannot do. Pick a vendor in the sidebar under the encoder status, or with `--encoder` on the command line.
+card never blocks a codec it cannot do. Pick a vendor in **Settings** (sidebar), or with `--encoder` on the command line.
 Compress aims for 97% of the size limit and makes a second pass if the first lands under 93%.
 
 ## Caption studio
@@ -106,9 +152,12 @@ Compress aims for 97% of the size limit and makes a second pass if the first lan
 1. Load a video, open **Caption studio** and click **Open caption studio**.
 2. Import an SRT, VTT or TXT transcript, or paste one. A `.srt` with the same name as the video is loaded automatically.
 3. Edit text and timing, add captions or free text, drag them on the video, pick a preset and a font.
+   Under **Style** you can also set the position with a 3x3 anchor grid, a custom outline color, a modern layered shadow (or hard drop and glow) and a box, rounded box or pill background behind the text.
 4. Set the trim points, format (9:16, 4:5, 1:1, 16:9, original), crop and output resolution, then **Export video**.
 
 The studio is laid out in three columns: the video with its player, the caption list, and a side panel with Style, Font, Frame and Export tabs. Every control has a tooltip, and the **?** button (or the `?` key) lists the shortcuts.
+
+**Dragging:** drag a caption straight on the video. It snaps to anchor points and guide lines (hold Shift to move freely). With a caption selected the anchor buttons move only that caption; otherwise they move all of them.
 
 **Player:** speed 0.25x to 2x, frame stepping, previous and next caption, volume, trim loop, fullscreen and caption markers on the timeline.
 
@@ -190,6 +239,7 @@ src/Web    Caption studio (HTML, CSS, JavaScript). Presets live in presets.js
 tests      Automated tests
 CHANGELOG.md   Changes of the current version; becomes the release description
 assets     Logo
+docs       Screenshots used in this file
 ```
 
 ## License

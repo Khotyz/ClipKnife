@@ -47,6 +47,44 @@ static std::wstring Application()
     return exe;
 }
 
+static bool HasType(const std::wstring& types, const wchar_t* extension)
+{
+    if (extension == NULL || extension[0] == 0) return false;
+    size_t start = 0;
+    while (start <= types.size())
+    {
+        size_t end = types.find(L';', start);
+        if (end == std::wstring::npos) end = types.size();
+        std::wstring one = types.substr(start, end - start);
+        if (!one.empty() && lstrcmpiW(one.c_str(), extension) == 0) return true;
+        start = end + 1;
+    }
+    return false;
+}
+
+static bool Supports(const wchar_t* name, IShellItemArray* items)
+{
+    std::wstring types = ReadText(std::wstring(name) + L".Types");
+    if (types.empty() || items == NULL) return true;
+    DWORD count = 0;
+    if (FAILED(items->GetCount(&count))) return true;
+    for (DWORD i = 0; i < count; i++)
+    {
+        IShellItem* item = NULL;
+        if (FAILED(items->GetItemAt(i, &item))) continue;
+        LPWSTR path = NULL;
+        bool match = false;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)))
+        {
+            match = HasType(types, PathFindExtensionW(path));
+            CoTaskMemFree(path);
+        }
+        item->Release();
+        if (match) return true;
+    }
+    return false;
+}
+
 static HRESULT ApplicationIcon(LPWSTR* icon)
 {
     *icon = NULL;
@@ -98,9 +136,9 @@ public:
 
     IFACEMETHODIMP GetCanonicalName(GUID* name) { *name = verb.id; return S_OK; }
 
-    IFACEMETHODIMP GetState(IShellItemArray*, BOOL, EXPCMDSTATE* state)
+    IFACEMETHODIMP GetState(IShellItemArray* items, BOOL, EXPCMDSTATE* state)
     {
-        *state = Enabled(verb.name) && !Application().empty() ? ECS_ENABLED : ECS_HIDDEN;
+        *state = Enabled(verb.name) && !Application().empty() && Supports(verb.name, items) ? ECS_ENABLED : ECS_HIDDEN;
         return S_OK;
     }
 
@@ -249,10 +287,10 @@ public:
 
     IFACEMETHODIMP GetCanonicalName(GUID* name) { *name = Root; return S_OK; }
 
-    IFACEMETHODIMP GetState(IShellItemArray*, BOOL, EXPCMDSTATE* state)
+    IFACEMETHODIMP GetState(IShellItemArray* items, BOOL, EXPCMDSTATE* state)
     {
         bool any = false;
-        for (const Verb& verb : verbs) any = any || Enabled(verb.name);
+        for (const Verb& verb : verbs) any = any || (Enabled(verb.name) && Supports(verb.name, items));
         *state = any && !Application().empty() ? ECS_ENABLED : ECS_HIDDEN;
         return S_OK;
     }

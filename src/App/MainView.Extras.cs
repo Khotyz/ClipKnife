@@ -37,6 +37,7 @@ namespace ClipKnife.App
                 if (!listingPresets && name != null) ApplyPreset(name);
                 E<Button>("PreDelete").IsEnabled = name != null;
             };
+            WireTrim();
             Window.PreviewKeyDown += Shortcut;
         }
 
@@ -152,7 +153,7 @@ namespace ClipKnife.App
 
         void ShowThumbnailHint()
         {
-            E<TextBlock>("TrThumbHint").Text = T_("thumb_hint");
+            E<TextBlock>("TrThumbHint").Text = T_("trim_hint_drag");
         }
 
         void UpdateThumbnails()
@@ -164,23 +165,18 @@ namespace ClipKnife.App
             try { Directory.CreateDirectory(folder); }
             catch (Exception) { return; }
             thumbFolders.Add(folder);
-            var times = Thumbnails.Times(source.Duration);
+            var times = Thumbnails.Times(source.Duration, FilmCount);
             var images = new Image[times.Length];
-            var grid = E<UniformGrid>("TrThumbs");
+            var film = E<UniformGrid>("TrFilm");
+            film.Columns = times.Length;
             for (int i = 0; i < times.Length; i++)
             {
-                double at = times[i];
-                images[i] = new Image { Height = 72, Stretch = Stretch.Uniform };
-                var panel = new StackPanel();
-                panel.Children.Add(new Border { Background = Brushes.Black, CornerRadius = new CornerRadius(4), Child = images[i] });
-                panel.Children.Add(new TextBlock { Text = Fmt.Time(at), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) });
-                var cell = new Border { Child = panel, Margin = new Thickness(0, 0, 6, 6), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = T_("thumb_loading") };
-                cell.MouseLeftButtonUp += (s, e) => E<TextBox>("TrStart").Text = Fmt.N(at);
-                cell.MouseRightButtonUp += (s, e) => E<TextBox>("TrEnd").Text = Fmt.N(at);
-                grid.Children.Add(cell);
+                images[i] = new Image { Stretch = Stretch.UniformToFill };
+                film.Children.Add(images[i]);
             }
             E<StackPanel>("TrStrip").Visibility = Visibility.Visible;
             ShowThumbnailHint();
+            StartTrim();
 
             int generation = thumbGeneration;
             string exe = ff.FFmpeg, input = source.Path;
@@ -190,7 +186,7 @@ namespace ClipKnife.App
                 {
                     int index = i;
                     string png = Path.Combine(folder, index + ".png");
-                    try { if (!Thumbnails.Render(exe, input, times[index], png)) continue; }
+                    try { if (!Thumbnails.Render(exe, input, times[index], png, 160)) continue; }
                     catch (Exception) { continue; }
                     Post(() =>
                     {
@@ -200,7 +196,6 @@ namespace ClipKnife.App
                             var bmp = new BitmapImage();
                             bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.UriSource = new Uri(png); bmp.EndInit();
                             images[index].Source = bmp;
-                            ((FrameworkElement)grid.Children[index]).ToolTip = null;
                         }
                         catch (Exception) { }
                     });
@@ -213,7 +208,8 @@ namespace ClipKnife.App
         {
             thumbGeneration++;
             thumbSource = null;
-            E<UniformGrid>("TrThumbs").Children.Clear();
+            E<UniformGrid>("TrFilm").Children.Clear();
+            StopTrim();
             E<StackPanel>("TrStrip").Visibility = Visibility.Collapsed;
             if (thumbTask != null)
                 try { thumbTask.Wait(Window.IsVisible ? 0 : 5000); }

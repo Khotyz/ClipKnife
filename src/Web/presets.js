@@ -119,4 +119,23 @@ const PRESETS = [
     color: '#ffd23f', accent: '#ff3b00',
     word: w => ({ gradient: w.active ? ['#fff3a0', '#ff3b00'] : ['#ffd23f', '#ff6a00'], stroke: '#3a0a00', line: .14,
       glow: '#ff5a00', glowSize: w.active ? .5 + .12 * Math.sin(w.now * 18) : .18, dy: w.active ? Math.sin(w.now * 25) * w.fs * .015 : 0 }) },
+
+  { id: 'subtitle', name: 'Classic Subtitle', font: 'Arial, "Segoe UI", sans-serif', size: .05, words: 9,
+    color: '#ffffff', accent: '#ffe27a',
+    word: w => ({ fill: w.active ? w.accent : w.color, shadow: [0, .035, '#000c', .09], stroke: '#000', line: .06 }) },
+
+  { id: 'block', name: 'Block Highlight', font: '"Segoe UI Black", "Arial Black", sans-serif', size: .07, words: 4, upper: true,
+    color: '#ffffff', accent: '#ffffff',
+    word: w => ({ fill: w.active ? '#111' : '#fff', box: w.active ? '#fff' : null, radius: .08, stroke: w.active ? null : '#000', line: .12,
+      boxScale: w.active ? .94 + .06 * backOut(w.t / .12) : 1 }) },
+
+  { id: 'fade', name: 'Soft Fade', font: '"Segoe UI Light", "Segoe UI", Arial, sans-serif', size: .062, words: 6, bold: false,
+    color: '#ffffff', accent: '#ffffff', gap: .4,
+    block: t => ({ alpha: easeOut(t / .2) }),
+    word: w => ({ fill: '#fff', alpha: easeOut(w.t / .28), dy: (1 - easeOut(w.t / .28)) * w.fs * .12, shadow: [0, .05, '#0009', .14] }) },
+
+  { id: 'duo', name: 'Duotone', font: '"Segoe UI Black", "Arial Black", sans-serif', size: .076, words: 3, upper: true,
+    color: '#ff4fa3', accent: '#39e1ff',
+    word: w => ({ fill: w.active ? w.accent : w.color, stroke: '#1a0b2e', line: .16, shadow: [.04, .04, '#1a0b2e', 0],
+      scale: w.active ? 1 + .12 * backOut(w.t / .14) : 1 }) },
 ];
