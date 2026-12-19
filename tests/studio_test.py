@@ -199,6 +199,20 @@ try:
         assert page.evaluate('settings.dragMode') is False
         page.click('#dragMode')
         page.screenshot(path=os.path.join(shots, 'drag.png'))
+        page.evaluate('settings.fxShake = 0; settings.fxMisalign = 0; settings.fxFloat = 0; drawPreview()')
+        base = page.evaluate('canvas.toDataURL()')
+        page.fill('[data-s=fxMisalign]', '0.8')
+        page.evaluate('drawPreview()')
+        assert page.evaluate('canvas.toDataURL()') != base
+        page.fill('[data-s=fxShake]', '0.8')
+        page.select_option('[data-s=fxTarget]', 'words')
+        frames = set()
+        for t in (1.0, 1.05, 1.1, 1.15):
+            page.evaluate('t => { video.currentTime = t; }', t)
+            page.wait_for_function('!video.seeking')
+            frames.add(page.evaluate('canvas.toDataURL()'))
+        assert len(frames) > 1
+        page.evaluate('settings.fxShake = 0; settings.fxMisalign = 0; syncSettingInputs()')
         for mode in ['soft', 'drop', 'glow', 'none']:
             page.select_option('[data-s=shadow]', mode)
         page.select_option('[data-s=shadow]', 'soft')
@@ -208,7 +222,7 @@ try:
         page.check('[data-s=outlineOn]')
         page.evaluate('settings.dragMode = false; selected = null; video.currentTime = cues[0].start + .1; drawPreview()')
         page.screenshot(path=os.path.join(shots, 'fx.png'))
-        page.evaluate('settings.dragMode = false; selected = null; settings.preset = "pop"; settings.shadow = "soft"; settings.backdrop = "preset"; renderPresets(); setTrim(0, 6); video.pause(); video.currentTime = 1.0; drawPreview()')
+        page.evaluate('settings.dragMode = false; selected = null; cues[0].text = "This is how your captions will look"; cues[1].text = "Drag, shake and style every word"; settings.preset = "pop"; settings.shadow = "soft"; settings.backdrop = "preset"; renderPresets(); renderList(); renderMarks(); setTrim(0, 6); video.pause(); video.currentTime = 1.0; drawPreview()')
         page.wait_for_function('!video.seeking')
         page.evaluate('document.querySelectorAll("*").forEach(e => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.children.length === 0 && /^Saved:/.test(e.textContent)) e.textContent = ""; })')
         page.wait_for_timeout(300)

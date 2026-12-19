@@ -2,13 +2,13 @@ using System.Collections.Generic;
 
 namespace ClipKnife.Core
 {
-    public static class Strings
+    public static partial class Strings
     {
         public static string Language = "en";
         static readonly Dictionary<string, string[]> table = new Dictionary<string, string[]>
         {
             { "nav_captions", new[] { "Caption studio", "Estúdio de legendas" } },
-            { "cap_info", new[] { "Animated captions with a live player: import an SRT, edit it, add free text, pick one of 10 presets, trim, crop and export vertical video. The studio opens in its own window; keep ClipKnife open while you use it.", "Legendas animadas com player: importe um SRT, edite, adicione texto livre, escolha um dos 10 presets, corte, faça crop e exporte em vertical. O estúdio abre em uma janela própria; mantenha o ClipKnife aberto enquanto usa." } },
+            { "cap_info", new[] { "Animated captions with a live player: import an SRT, edit it, add free text, pick one of 27 presets, trim, crop and export vertical video. The studio opens in its own window; keep ClipKnife open while you use it.", "Legendas animadas com player: importe um SRT, edite, adicione texto livre, escolha um dos 27 presets, corte, faça crop e exporte em vertical. O estúdio abre em uma janela própria; mantenha o ClipKnife aberto enquanto usa." } },
             { "cap_open", new[] { "Open caption studio", "Abrir o estúdio de legendas" } },
             { "upd_button", new[] { "Update to {0}", "Atualizar para {0}" } },
             { "upd_ask", new[] { "A new version is available: {0} (you have {1}).\n\nDownload and install it now? ClipKnife will restart.", "Nova versão disponível: {0} (você tem a {1}).\n\nDeseja baixar e instalar agora? O ClipKnife vai reiniciar." } },
@@ -142,7 +142,7 @@ namespace ClipKnife.Core
             { "err_encoder", new[] { "No working encoder was found for this codec (GPU, driver or FFmpeg build). Pick another codec or encoder.", "Nenhum encoder funcionando foi encontrado para esse codec (GPU, driver ou build do FFmpeg). Escolha outro codec ou encoder." } },
             { "err_font", new[] { "The font could not be downloaded or read.", "Não foi possível baixar ou ler a fonte." } },
             { "err_ffmpeg", new[] { "FFmpeg could not process the file.", "O FFmpeg não conseguiu processar o arquivo." } },
-            { "err_download", new[] { "FFmpeg download failed.", "Falha ao baixar o FFmpeg." } },
+            { "err_download", new[] { "FFmpeg download failed. Check your connection and try again from Settings, or put ffmpeg.exe and ffprobe.exe next to ClipKnife.", "Falha ao baixar o FFmpeg. Verifique a conexão e tente de novo em Configurações, ou coloque ffmpeg.exe e ffprobe.exe ao lado do ClipKnife." } },
             { "err_generic", new[] { "Something went wrong.", "Algo deu errado." } },
             { "drv_ask", new[] { "Missing: a working video encoder (it comes with the graphics driver, or with a full FFmpeg build for software encoding).\n\nOpen the driver download page now?", "Está faltando: um encoder de vídeo funcionando (ele vem com o driver da placa de vídeo, ou com um FFmpeg completo para codificar por software).\n\nAbrir a página de download do driver agora?" } },
             { "container", new[] { "Container", "Contêiner" } },
@@ -363,6 +363,28 @@ namespace ClipKnife.Core
             { "tip_StatusDot", new[] { "Green means FFmpeg and an encoder are ready", "Verde significa que o FFmpeg e um encoder estão prontos" } },
         };
 
+        public static readonly string[][] Languages =
+        {
+            new[] { "en", "English" }, new[] { "pt-BR", "Português (Brasil)" }, new[] { "es", "Español" }, new[] { "zh-CN", "简体中文" },
+            new[] { "fr", "Français" }, new[] { "de", "Deutsch" }, new[] { "ru", "Русский" }, new[] { "ja", "日本語" }
+        };
+
+        public static string Detect(string culture)
+        {
+            string c = (culture ?? "").ToLowerInvariant();
+            if (c.StartsWith("pt")) return "pt-BR";
+            if (c.StartsWith("zh")) return "zh-CN";
+            foreach (var l in Languages)
+                if (l[0].Length == 2 && c.StartsWith(l[0])) return l[0];
+            return "en";
+        }
+
+        public static string Valid(string code)
+        {
+            foreach (var l in Languages) if (l[0] == code) return code;
+            return "en";
+        }
+
         public static bool Has(string key) { return table.ContainsKey(key); }
 
         public static IEnumerable<string> Keys { get { return table.Keys; } }
@@ -372,6 +394,9 @@ namespace ClipKnife.Core
             string[] v;
             if (!table.TryGetValue(key, out v)) return key;
             string s = v[Language == "pt-BR" ? 1 : 0];
+            Dictionary<string, string> other;
+            string translated;
+            if (extra.TryGetValue(Language, out other) && other.TryGetValue(key, out translated)) s = translated;
             return args.Length == 0 ? s : string.Format(s, args);
         }
     }

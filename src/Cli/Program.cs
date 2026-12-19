@@ -56,7 +56,7 @@ namespace ClipKnife.Cli
             try { Console.OutputEncoding = new UTF8Encoding(false); } catch (Exception) { }
             string appDir = AppDomain.CurrentDomain.BaseDirectory;
             var settings = Settings.Load(appDir);
-            Strings.Language = settings.Get("language", CultureInfo.CurrentUICulture.Name.StartsWith("pt") ? "pt-BR" : "en");
+            Strings.Language = Strings.Valid(settings.Get("language", Strings.Detect(CultureInfo.CurrentUICulture.Name)));
             var ctx = new JobContext();
             Console.CancelKeyPress += (s, e) => { e.Cancel = true; ctx.Cancel(); };
             try

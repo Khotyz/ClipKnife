@@ -1,19 +1,13 @@
 ## What's new
 
-### Explorer menu
-- The right-click menu now appears only on files ClipKnife can work with (video for Compress, Convert and Crop; video and audio for Audio). It no longer shows on shortcuts, documents, folders or other files.
-- Works for both the classic menu and the Windows 11 menu. The Windows 11 component was updated, so use "Update Explorer menu" in Settings once.
-
-### Trim
-- Built-in player: watch the selected part before cutting (Play button or Space), looping inside the handles, with sound on or off. Videos Windows cannot play natively (MKV, WebM, HEVC and others) get a small temporary preview made with FFmpeg.
-- Interactive trimming: a large frame preview, a timeline with thumbnails and draggable start and end handles. Click or drag on the timeline to see any frame.
-- Keyboard: Left/Right move one frame (Shift: one second), I and O set the start and end. Buttons for start/end here and for stepping by frame or second.
-- The start and end fields stay in sync and now show minutes, seconds and hundredths.
+### Languages
+- ClipKnife now speaks 8 languages: English, Portuguese (Brazil), Spanish, Simplified Chinese, French, German, Russian and Japanese. The app, the caption studio, the command line and the installer follow the language you pick in Settings (or your Windows language on first run).
 
 ### Caption studio
-- 4 new presets: Classic Subtitle, Block Highlight, Soft Fade and Duotone (27 in total).
-- New "Outline, shadow and background" section in the Style tab:
-  - Custom outline color.
-  - Shadow styles: soft (modern, layered), hard drop and glow, with a strength slider.
-  - Background behind the caption: box, rounded box or one pill per line, with color and opacity, for readable captions on busy video.
-  - The default keeps each preset's own look.
+- Extra effects that stack on top of any preset: shake, misalignment (words are nudged, tilted and resized a little so captions do not look perfectly aligned) and float, with a speed control. Apply them to every word, only the active word or the whole caption.
+- Fixed the browser asking to translate the page every time the studio opens.
+
+### Setup and dependencies
+- The installer now downloads and installs .NET Framework 4.8 by itself when it is missing, instead of only opening a web page.
+- The FFmpeg download has a second mirror as a fallback, and the error message explains what to do when both fail.
+- Settings and Play buttons use vector icons that render the same on every system, and check boxes wrap long texts.

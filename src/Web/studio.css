@@ -6,7 +6,7 @@
   --t-sm:12px; --t-md:13px; --t-lg:15px; --t-xl:18px; --target:36px;
 }
 * { box-sizing: border-box; }
-body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:var(--t-md)/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:var(--t-md)/1.4 "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", system-ui, sans-serif; }
 header { padding:var(--s3) var(--s4); display:flex; align-items:center; gap:var(--s3); border-bottom:1px solid var(--line); font-size:var(--t-xl); }
 header img { width:28px; height:28px; }
 header span { color:var(--accent); }

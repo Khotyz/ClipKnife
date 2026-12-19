@@ -1,7 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta http-equiv="Content-Language" content="en">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ClipKnife Studio</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmYjEzZCIvPjxzdG9wIG9mZnNldD0iLjUiIHN0b3AtY29sb3I9IiNmZjVhNGYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNjMjI0OWMiLz48L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJhIj48cGF0aCBkPSJNMCAwSDUxMlYxNTBMMCAzNTZaIi8+PC9jbGlwUGF0aD4KICAgIDxjbGlwUGF0aCBpZD0iYiI+PHBhdGggZD0iTTAgMzkwTDUxMiAxODRWNTEySDBaIi8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iNDgwIiBoZWlnaHQ9IjQ4MCIgcng9IjEyOCIgZmlsbD0idXJsKCNnKSIvPgogIDxnIGZpbGw9IiNmZmYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0MCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMiAtOCkiPjxnIGNsaXAtcGF0aD0idXJsKCNhKSI+PHBhdGggZD0iTTE3OCAxMzZMMzg0IDI1NkwxNzggMzc2WiIvPjwvZz48L2c+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtOCA2KSI+PGcgY2xpcC1wYXRoPSJ1cmwoI2IpIj48cGF0aCBkPSJNMTc4IDEzNkwzODQgMjU2TDE3OCAzNzZaIi8+PC9nPjwvZz4KICA8L2c+Cjwvc3ZnPgo=">
@@ -118,6 +120,13 @@
         <label><span data-t="shadowAmount"></span><input data-s="shadowAmount" type="range" min="0.3" max="2" step="0.05"></label>
         <label><span data-t="backdrop"></span><select data-s="backdrop"><option value="preset" data-t="backdropPreset"></option><option value="none" data-t="backdropNone"></option><option value="box" data-t="backdropBox"></option><option value="rounded" data-t="backdropRounded"></option><option value="pill" data-t="backdropPill"></option></select></label>
         <div class="row"><label><span data-t="backdropColor"></span><input data-s="backdropColor" type="color"></label><label><span data-t="backdropOpacity"></span><input data-s="backdropOpacity" type="range" min="0.1" max="1" step="0.05"></label></div>
+        <h3 data-t="fxExtra"></h3>
+        <p class="hint" data-t="fxHint"></p>
+        <label><span data-t="fxShake"></span><input data-s="fxShake" type="range" min="0" max="1" step="0.05"></label>
+        <label><span data-t="fxMisalign"></span><input data-s="fxMisalign" type="range" min="0" max="1" step="0.05"></label>
+        <label><span data-t="fxFloat"></span><input data-s="fxFloat" type="range" min="0" max="1" step="0.05"></label>
+        <label><span data-t="fxSpeed"></span><input data-s="fxSpeed" type="range" min="0.4" max="3" step="0.1"></label>
+        <label><span data-t="fxTarget"></span><select data-s="fxTarget"><option value="words" data-t="fxTargetWords"></option><option value="active" data-t="fxTargetActive"></option><option value="block" data-t="fxTargetBlock"></option></select></label>
         <h3 data-t="colors"></h3>
         <label class="check"><input data-s="custom" type="checkbox"><span data-t="custom"></span></label>
         <div class="row"><label><span data-t="color"></span><input data-s="color" type="color"></label><label><span data-t="accent"></span><input data-s="accent" type="color"></label></div>
@@ -179,6 +188,7 @@
 </dialog>
 <div id="tip" role="tooltip" hidden></div>
 <script src="presets.js"></script>
+<script src="lang.js"></script>
 <script src="studio.js"></script>
 </body>
 </html>

@@ -41,7 +41,11 @@ const TEXT = {
     tip_export: 'Render the captions and save the video', tip_cancel: 'Stop the export', tip_reveal: 'Show the exported file in its folder', tip_summary: 'What the exported file will be',
     tip_preset: 'Apply the {0} look to all captions', tip_cueStart: 'When this caption appears, in seconds', tip_cueEnd: 'When this caption disappears, in seconds', tip_cuePreset: 'Use another preset only for this caption',
     tip_below: 'Add a caption right after this one', tip_delete: 'Delete this caption', tip_font: 'Use {0} for the captions',
-    posX: 'Horizontal position',     fxTitle: 'Outline, shadow and background', outlineOn: 'Custom outline color', shadow: 'Shadow', shadowPreset: 'Preset default', shadowNone: 'None', shadowSoft: 'Soft (modern)', shadowDrop: 'Hard drop', shadowGlow: 'Glow',
+    posX: 'Horizontal position',     fxExtra: 'Extra effects', fxHint: 'Stacks on top of any preset', fxShake: 'Shake', fxMisalign: 'Misalignment', fxFloat: 'Float', fxSpeed: 'Effect speed', fxTarget: 'Apply to',
+    fxTargetWords: 'Every word', fxTargetActive: 'Active word only', fxTargetBlock: 'Whole caption',
+    tip_s_fxShake: 'Makes the text tremble, like a hand-held, hyper-edited caption', tip_s_fxMisalign: 'Scatters each word a little (position, tilt and size) so the caption is not perfectly aligned',
+    tip_s_fxFloat: 'Words bob up and down smoothly', tip_s_fxSpeed: 'How fast shake and float move', tip_s_fxTarget: 'Which text the shake and float act on. Misalignment always affects each word',
+    fxTitle: 'Outline, shadow and background', outlineOn: 'Custom outline color', shadow: 'Shadow', shadowPreset: 'Preset default', shadowNone: 'None', shadowSoft: 'Soft (modern)', shadowDrop: 'Hard drop', shadowGlow: 'Glow',
     shadowAmount: 'Shadow strength', backdrop: 'Background', backdropPreset: 'Preset default', backdropNone: 'None', backdropBox: 'Box', backdropRounded: 'Rounded box', backdropPill: 'Pill per line',
     backdropColor: 'Background color', backdropOpacity: 'Background opacity',
     tip_s_outlineOn: 'Use your own outline color instead of the preset one', tip_s_outlineColor: 'Outline color', tip_s_shadow: 'Shadow style behind the text or background. Soft is a layered, modern shadow',
@@ -92,7 +96,11 @@ const TEXT = {
     tip_export: 'Renderiza as legendas e salva o vídeo', tip_cancel: 'Interrompe a exportação', tip_reveal: 'Mostra o arquivo exportado na pasta', tip_summary: 'Como será o arquivo exportado',
     tip_preset: 'Aplica o visual {0} em todas as legendas', tip_cueStart: 'Quando esta legenda aparece, em segundos', tip_cueEnd: 'Quando esta legenda some, em segundos', tip_cuePreset: 'Usa outro preset só nesta legenda',
     tip_below: 'Adiciona uma legenda logo depois desta', tip_delete: 'Apaga esta legenda', tip_font: 'Usar {0} nas legendas',
-    posX: 'Posição horizontal',     fxTitle: 'Contorno, sombra e fundo', outlineOn: 'Cor de contorno própria', shadow: 'Sombra', shadowPreset: 'Padrão do preset', shadowNone: 'Nenhuma', shadowSoft: 'Suave (moderna)', shadowDrop: 'Projetada dura', shadowGlow: 'Brilho',
+    posX: 'Posição horizontal',     fxExtra: 'Efeitos extras', fxHint: 'Funcionam por cima de qualquer preset', fxShake: 'Tremor', fxMisalign: 'Desalinhamento', fxFloat: 'Flutuar', fxSpeed: 'Velocidade do efeito', fxTarget: 'Aplicar em',
+    fxTargetWords: 'Cada palavra', fxTargetActive: 'Só a palavra ativa', fxTargetBlock: 'Legenda inteira',
+    tip_s_fxShake: 'Faz o texto tremer, como uma legenda de edição frenética', tip_s_fxMisalign: 'Espalha cada palavra um pouco (posição, inclinação e tamanho) para a legenda não ficar perfeitamente alinhada',
+    tip_s_fxFloat: 'As palavras sobem e descem suavemente', tip_s_fxSpeed: 'Velocidade do tremor e do flutuar', tip_s_fxTarget: 'Em qual texto o tremor e o flutuar agem. O desalinhamento sempre afeta cada palavra',
+    fxTitle: 'Contorno, sombra e fundo', outlineOn: 'Cor de contorno própria', shadow: 'Sombra', shadowPreset: 'Padrão do preset', shadowNone: 'Nenhuma', shadowSoft: 'Suave (moderna)', shadowDrop: 'Projetada dura', shadowGlow: 'Brilho',
     shadowAmount: 'Força da sombra', backdrop: 'Fundo', backdropPreset: 'Padrão do preset', backdropNone: 'Nenhum', backdropBox: 'Caixa', backdropRounded: 'Caixa arredondada', backdropPill: 'Pílula por linha',
     backdropColor: 'Cor do fundo', backdropOpacity: 'Opacidade do fundo',
     tip_s_outlineOn: 'Usa uma cor de contorno sua no lugar da do preset', tip_s_outlineColor: 'Cor do contorno', tip_s_shadow: 'Estilo da sombra atrás do texto ou do fundo. Suave é uma sombra moderna em camadas',
@@ -120,6 +128,7 @@ let fontCatalog = { installed: [], popular: [], saved: [] };
 const settings = { preset: 'pop', scale: 1, posX: .5, posY: .72, dragMode: true, words: 0, custom: false, color: '#ffffff', accent: '#ffe600',
   font: '', fontBold: true, caseMode: 'preset', outline: 1, outlineOn: false, outlineColor: '#000000',
   shadow: 'preset', shadowAmount: 1, backdrop: 'preset', backdropColor: '#000000', backdropOpacity: .55,
+  fxShake: 0, fxMisalign: 0, fxFloat: 0, fxSpeed: 1, fxTarget: 'words',
   format: '9:16', fit: 'blur', zoom: 1.18, panX: 0, panY: 0, blur: 25, cropL: 0, cropR: 0, cropT: 0, cropB: 0,
   res: 'auto', codec: 'h264', qp: '20', start: 0, end: 0, loop: true };
 
@@ -371,6 +380,9 @@ function drawCaption(g, cue, time, W, H) {
     }
     g.restore();
   }
+  const wholeBlock = settings.fxTarget === 'block';
+  const blockFx = wholeBlock ? motion(cue.start + 7, time, fs, true) : null;
+  if (blockFx) { g.translate(blockFx.dx, blockFx.dy); g.rotate(blockFx.rot); }
   lines.forEach((line, row) => {
     let x = -line.width / 2;
     const y = -total / 2 + lineH * (row + .5);
@@ -380,7 +392,15 @@ function drawCaption(g, cue, time, W, H) {
       const st = preset.word({ active, past, i: w.i, now: time, color, accent, fs,
         t: cue.title ? time - cue.start : Math.max(0, time - w.start),
         p: cue.title ? 1 : clamp((time - w.start) / Math.max(.01, w.end - w.start)) });
+      const fx = motion(w.i * 13 + cue.start * 100, time, fs, !wholeBlock && (settings.fxTarget === 'words' || active));
+      if (fx.any) {
+        g.save();
+        g.translate(x + width / 2 + fx.dx, y + fx.dy);
+        g.rotate(fx.rot); g.scale(fx.scale, fx.scale);
+        g.translate(-(x + width / 2), -y);
+      }
       drawWord(g, label(w), x + width / 2, y, width, fs, st);
+      if (fx.any) g.restore();
       x += width + gap;
     }
   });
@@ -388,6 +408,38 @@ function drawCaption(g, cue, time, W, H) {
 }
 
 let textFilter = '';
+
+function noise(n) {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+function motion(seed, time, fs, moving) {
+  const out = { dx: 0, dy: 0, rot: 0, scale: 1, any: false };
+  const speed = settings.fxSpeed;
+  if (settings.fxMisalign > 0 && settings.fxTarget !== 'block') {
+    const m = settings.fxMisalign;
+    out.dx += (noise(seed + 1) - .5) * 2 * fs * .1 * m;
+    out.dy += (noise(seed + 2) - .5) * 2 * fs * .14 * m;
+    out.rot += (noise(seed + 3) - .5) * 2 * .13 * m;
+    out.scale *= 1 + (noise(seed + 4) - .5) * .24 * m;
+    out.any = true;
+  }
+  if (moving && settings.fxShake > 0) {
+    const s = settings.fxShake, k = Math.floor(time * 24 * speed);
+    out.dx += (noise(seed * 3 + k * 2.1) - .5) * 2 * fs * .055 * s;
+    out.dy += (noise(seed * 5 + k * 3.7) - .5) * 2 * fs * .055 * s;
+    out.rot += (noise(seed * 7 + k * 1.3) - .5) * 2 * .05 * s;
+    out.any = true;
+  }
+  if (moving && settings.fxFloat > 0) {
+    const f = settings.fxFloat, phase = time * 3.2 * speed + seed * .7;
+    out.dy += Math.sin(phase) * fs * .07 * f;
+    out.rot += Math.sin(phase * .6 + 1) * .035 * f;
+    out.any = true;
+  }
+  return out;
+}
 
 function rgba(hex, alpha) {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
@@ -932,7 +984,7 @@ function setVolume() {
 
 async function init() {
   info = await api('/api/state');
-  T = TEXT[info.language] || TEXT.en;
+  T = Object.assign({}, TEXT.en, TEXT[info.language] || EXTRA_TEXT[info.language] || {});
   document.documentElement.lang = info.language;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-p]')) e.placeholder = T[e.dataset.p];

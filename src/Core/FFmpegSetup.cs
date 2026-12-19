@@ -52,6 +52,9 @@ namespace ClipKnife.Core
             catch (Exception) { return false; }
         }
 
+        const string MirrorUrl = "https://www.gyan.dev/ffmpeg/builds/";
+        const string MirrorPackage = "ffmpeg-release-essentials.zip";
+
         public static void Download(string appDir, JobContext ctx)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -61,22 +64,46 @@ namespace ClipKnife.Core
             string zip = Path.Combine(target, "download.tmp");
             try
             {
-                string sums;
-                using (var wc = new WebClient()) sums = wc.DownloadString(BaseUrl + "checksums.sha256");
-                string package, hash;
-                if (!PickPackage(sums, out package, out hash)) throw new UserError("err_download", "No matching package in checksums.sha256");
-
-                Fetch(BaseUrl + package, zip, ctx);
-                if (!string.Equals(Sha256(zip), hash, StringComparison.OrdinalIgnoreCase))
-                    throw new UserError("err_download", "SHA-256 mismatch");
-
-                ctx.Progress(100, "st_unpacking");
-                Unpack(zip, target);
-                File.WriteAllText(Path.Combine(target, "SOURCE.txt"),
-                    "FFmpeg (GPL build) downloaded by ClipKnife.\r\nPackage: " + package + "\r\nFrom: " + BaseUrl + package +
-                    "\r\nSHA-256: " + hash + "\r\nBuild scripts: https://github.com/BtbN/FFmpeg-Builds\r\nSource code: https://ffmpeg.org/download.html\r\n");
+                try { DownloadFrom(target, zip, ctx, false); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception)
+                {
+                    try { File.Delete(zip); } catch (Exception) { }
+                    ctx.Progress(0, "st_downloading");
+                    DownloadFrom(target, zip, ctx, true);
+                }
             }
             finally { try { File.Delete(zip); } catch (Exception) { } }
+        }
+
+        static void DownloadFrom(string target, string zip, JobContext ctx, bool mirror)
+        {
+            string baseUrl = mirror ? MirrorUrl : BaseUrl, package, hash;
+            if (mirror)
+            {
+                package = MirrorPackage;
+                string text;
+                using (var wc = new WebClient()) text = wc.DownloadString(MirrorUrl + MirrorPackage + ".sha256");
+                var parts = text.Trim().Split(new[] { ' ', '*', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 0 || parts[0].Length != 64) throw new UserError("err_download", "Invalid checksum from mirror");
+                hash = parts[0];
+            }
+            else
+            {
+                string sums;
+                using (var wc = new WebClient()) sums = wc.DownloadString(BaseUrl + "checksums.sha256");
+                if (!PickPackage(sums, out package, out hash)) throw new UserError("err_download", "No matching package in checksums.sha256");
+            }
+
+            Fetch(baseUrl + package, zip, ctx);
+            if (!string.Equals(Sha256(zip), hash, StringComparison.OrdinalIgnoreCase))
+                throw new UserError("err_download", "SHA-256 mismatch");
+
+            ctx.Progress(100, "st_unpacking");
+            Unpack(zip, target);
+            File.WriteAllText(Path.Combine(target, "SOURCE.txt"),
+                "FFmpeg (GPL build) downloaded by ClipKnife.\r\nPackage: " + package + "\r\nFrom: " + baseUrl + package +
+                "\r\nSHA-256: " + hash + "\r\nSource code: https://ffmpeg.org/download.html\r\n");
         }
 
         public static bool PickPackage(string checksums, out string package, out string hash)

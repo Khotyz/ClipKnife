@@ -117,7 +117,7 @@ namespace ClipKnife.Core
             try
             {
                 string path = c.Request.Url.AbsolutePath;
-                if (path == "/" || path == "/studio.js" || path == "/presets.js" || path == "/studio.css")
+                if (path == "/" || path == "/studio.js" || path == "/presets.js" || path == "/lang.js" || path == "/studio.css")
                 {
                     string name = path == "/" ? "index.html" : path.Substring(1);
                     string type = name.EndsWith(".js") ? "text/javascript" : name.EndsWith(".css") ? "text/css" : "text/html";

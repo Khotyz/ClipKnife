@@ -14,7 +14,7 @@
   <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-powered-007808?logo=ffmpeg&logoColor=white">
   <img alt="NVIDIA NVENC" src="https://img.shields.io/badge/NVIDIA-NVENC-76B900?logo=nvidia&logoColor=white">
   <img alt="AMD AMF" src="https://img.shields.io/badge/AMD-AMF-ED1C24?logo=amd&logoColor=white">
-  <img alt="Languages" src="https://img.shields.io/badge/lang-EN%20%7C%20PT--BR-informational">
+  <img alt="Languages" src="https://img.shields.io/badge/languages-8-informational">
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ On first start ClipKnife downloads FFmpeg by itself if it is not installed. The 
 
 | Tool | What it does |
 |---|---|
-| Caption studio | Player, SRT/VTT/TXT transcript import, 27 animated presets, outline, shadow and background options, drag captions on the video with anchor points, any font, trim, crop, export up to 4K |
+| Caption studio | Player, SRT/VTT/TXT transcript import, 27 animated presets, outline, shadow and background options, drag captions on the video with anchor points, any font, extra effects (shake, misalignment, float), trim, crop, export up to 4K |
 | Compress | Fits a video under a size limit. One-click platforms (H.264, web-optimized MP4): Discord 10 / 20 MB, Email 25 MB, Steam chat 30 MB, Nitro Basic 50 MB, WhatsApp 180 MB, Nitro 500 MB |
 | Vertical 9:16 | Blurred or black background, zoom, offsets, frame preview, 10 s sample |
 | Trim | Built-in player and timeline with draggable handles and frame preview. Instant lossless cut or frame-accurate re-encode |
@@ -71,7 +71,8 @@ Also included:
 - **Job history:** the last 50 jobs, with Redo and Show in folder
 - **Batch queue:** line up jobs with **Queue**, reorder them and run them one after another
 - **My presets:** save the options of a tool under a name (shown only on the tools where it makes sense)
-- **Tooltips** on every control, in English and Portuguese
+- **8 languages:** English, Portuguese (Brazil), Spanish, Simplified Chinese, French, German, Russian and Japanese. The app picks your Windows language and you can change it in Settings
+- **Tooltips** on every control
 - **Time left** next to the progress percentage
 - **Explorer menu (optional):** Compress, Convert, Crop and Extract audio on the right-click menu of video and audio files (not shortcuts or other files), each one can be turned on or off. ClipKnife detects it and never asks twice
 
@@ -131,7 +132,7 @@ The command line does not download FFmpeg: it uses the one ClipKnife downloaded,
 ## Where files go
 
 FFmpeg and settings are stored next to the executable when that folder is writable, otherwise in `%LOCALAPPDATA%\ClipKnife`.
-If .NET Framework 4.8 is missing, the installer offers to get it; the app downloads FFmpeg by itself. For hardware encoding keep your GPU driver up to date.
+If .NET Framework 4.8 is missing (already included in current Windows 10 and 11), the installer downloads and installs it after asking. The app downloads FFmpeg by itself, with a second mirror as fallback, or you can drop `ffmpeg.exe` and `ffprobe.exe` next to ClipKnife. The Explorer menu component is statically linked, so no Visual C++ runtime is needed. For hardware encoding keep your GPU driver up to date.
 
 ## Encoders
 
@@ -153,6 +154,7 @@ Compress aims for 97% of the size limit and makes a second pass if the first lan
 2. Import an SRT, VTT or TXT transcript, or paste one. A `.srt` with the same name as the video is loaded automatically.
 3. Edit text and timing, add captions or free text, drag them on the video, pick a preset and a font.
    Under **Style** you can also set the position with a 3x3 anchor grid, a custom outline color, a modern layered shadow (or hard drop and glow) and a box, rounded box or pill background behind the text.
+   **Extra effects** stack on top of any preset: shake, misalignment (each word is nudged and tilted a little so nothing looks perfectly aligned) and float, applied to every word, only the active word or the whole caption.
 4. Set the trim points, format (9:16, 4:5, 1:1, 16:9, original), crop and output resolution, then **Export video**.
 
 The studio is laid out in three columns: the video with its player, the caption list, and a side panel with Style, Font, Frame and Export tabs. Every control has a tooltip, and the **?** button (or the `?` key) lists the shortcuts.

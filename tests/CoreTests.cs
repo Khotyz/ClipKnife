@@ -42,6 +42,28 @@ static class CoreTests
         Proc.Run(ff.FFmpeg, new[] { "-y", "-f", "lavfi", "-i", "testsrc=s=480x640:r=25:d=3", "-c:v", "libx264", "-preset", "ultrafast", silent });
         var m = MediaInfo.Probe(ff.FFprobe, src);
         var q = MediaInfo.Probe(ff.FFprobe, silent);
+        {
+            bool complete = true, placeholders = true;
+            var original = Strings.Language;
+            foreach (var l in Strings.Languages)
+            {
+                Strings.Language = "en";
+                foreach (var key in Strings.Keys)
+                {
+                    Strings.Language = "en";
+                    string english = Strings.Get(key);
+                    Strings.Language = l[0];
+                    string other = Strings.Get(key);
+                    if (other == key || other.Length == 0) complete = false;
+                    for (int n = 0; n < 7; n++)
+                        if (english.Contains("{" + n + "}") != other.Contains("{" + n + "}")) placeholders = false;
+                }
+            }
+            Strings.Language = original;
+            Check("languages complete", complete);
+            Check("language placeholders", placeholders);
+            Check("language detect", Strings.Detect("zh-CN") == "zh-CN" && Strings.Detect("pt-PT") == "pt-BR" && Strings.Detect("es-MX") == "es" && Strings.Detect("ko-KR") == "en" && Strings.Valid("xx") == "en");
+        }
         Check("probe", m.Width == 1280 && m.Height == 720 && m.HasAudio && !q.HasAudio && Math.Abs(m.Duration - 8) < 0.2);
 
         var c = Run("compress", new CompressJob { Source = m, MaxBytes = 1048576, Codec = Codec.H264 }, "c.mp4");

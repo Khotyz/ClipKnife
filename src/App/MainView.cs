@@ -56,8 +56,11 @@ namespace ClipKnife.App
                 Window.Icon = bmp;
             }
 
-            Strings.Language = settings.Get("language", CultureInfo.CurrentUICulture.Name.StartsWith("pt") ? "pt-BR" : "en");
-            E<RadioButton>(Strings.Language == "pt-BR" ? "LangPt" : "LangEn").IsChecked = true;
+            Strings.Language = Strings.Valid(settings.Get("language", Strings.Detect(CultureInfo.CurrentUICulture.Name)));
+            var languageBox = E<ComboBox>("LangBox");
+            foreach (var l in Strings.Languages) languageBox.Items.Add(new ComboBoxItem { Content = l[1], Tag = l[0] });
+            for (int i = 0; i < languageBox.Items.Count; i++)
+                if ((string)((ComboBoxItem)languageBox.Items[i]).Tag == Strings.Language) languageBox.SelectedIndex = i;
             RestoreOptions();
             ApplyTheme();
             Wire();
@@ -91,8 +94,14 @@ namespace ClipKnife.App
                 string name = t;
                 E<RadioButton>("Nav" + t).Checked += (s, e) => SelectTool(name);
             }
-            E<RadioButton>("LangEn").Checked += (s, e) => { Strings.Language = "en"; ApplyLanguage(); RefreshShellMenu(); };
-            E<RadioButton>("LangPt").Checked += (s, e) => { Strings.Language = "pt-BR"; ApplyLanguage(); RefreshShellMenu(); };
+            E<ComboBox>("LangBox").SelectionChanged += (s, e) =>
+            {
+                var item = E<ComboBox>("LangBox").SelectedItem as ComboBoxItem;
+                if (item == null || (string)item.Tag == Strings.Language) return;
+                Strings.Language = (string)item.Tag;
+                ApplyLanguage();
+                RefreshShellMenu();
+            };
 
             Click("InBrowse", () => { var f = PickFiles(false); if (f.Length > 0) Load(f[0]); });
             E<TextBox>("InPath").KeyDown += (s, e) => { if (e.Key == Key.Return) Load(Txt("InPath")); };
