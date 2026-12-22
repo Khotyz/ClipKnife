@@ -63,7 +63,7 @@ namespace ClipKnife.App
             {
                 if (string.Equals(Path.GetFileName(old), ShellPackage.Version, StringComparison.OrdinalIgnoreCase)) continue;
                 try { Directory.Delete(old, true); }
-                catch (Exception) { }
+                catch (Exception logged) { Log.Error("ShellComponent#1", logged); }
             }
         }
 
@@ -72,7 +72,7 @@ namespace ClipKnife.App
             if (Installed()) Elevated(ShellPackage.RemoveScript(), ctx);
             if (Installed()) throw new UserError("err_shell");
             try { if (Directory.Exists(Root)) Directory.Delete(Root, true); }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("ShellComponent#2", logged); }
         }
 
         public static PackageState State()

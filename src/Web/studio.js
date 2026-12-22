@@ -24,7 +24,7 @@ const TEXT = {
     lost: 'Lost connection to ClipKnife. Is the app still open?',
     prevCue: 'Previous caption', nextCue: 'Next caption', frameBack: 'Previous frame', frameFwd: 'Next frame', speed: 'Speed', loop: 'Loop trim', mute: 'Mute', fullscreen: 'Fullscreen',
     captions: 'Captions', timing: 'Timing', colors: 'Colors', tab_style: 'Style', tab_font: 'Font', tab_frame: 'Frame', tab_export: 'Export',
-    keysTitle: 'Keyboard shortcuts', k_play: 'Play or pause', k_jump: 'Back or forward 5 seconds', k_frame: 'Previous or next frame', k_second: 'Back or forward 1 second',
+    keysTitle: 'Keyboard shortcuts', k_undo: 'Undo or redo', undone: 'Undone', redone: 'Redone', k_play: 'Play or pause', k_jump: 'Back or forward 5 seconds', k_frame: 'Previous or next frame', k_second: 'Back or forward 1 second',
     k_cue: 'Previous or next caption', k_drag: 'Turn dragging on the video on or off', k_new: 'New caption at the current time', k_mute: 'Mute', k_full: 'Fullscreen', k_help: 'This list',
     tip_play: 'Play or pause · Space or K', tip_prevCue: 'Previous caption · [', tip_nextCue: 'Next caption · ]', tip_frameBack: 'Previous frame · Left arrow', tip_frameFwd: 'Next frame · Right arrow',
     tip_rate: 'Playback speed', tip_mute: 'Mute · M', tip_volume: 'Volume', tip_loop: 'Loop the trimmed part while playing', tip_full: 'Fullscreen · F', tip_seek: 'Drag to move through the video',
@@ -79,7 +79,7 @@ const TEXT = {
     lost: 'Sem conexão com o ClipKnife. O app ainda está aberto?',
     prevCue: 'Legenda anterior', nextCue: 'Próxima legenda', frameBack: 'Quadro anterior', frameFwd: 'Próximo quadro', speed: 'Velocidade', loop: 'Repetir o corte', mute: 'Mudo', fullscreen: 'Tela cheia',
     captions: 'Legendas', timing: 'Tempo', colors: 'Cores', tab_style: 'Estilo', tab_font: 'Fonte', tab_frame: 'Quadro', tab_export: 'Exportar',
-    keysTitle: 'Atalhos de teclado', k_play: 'Play ou pausa', k_jump: 'Voltar ou avançar 5 segundos', k_frame: 'Quadro anterior ou próximo', k_second: 'Voltar ou avançar 1 segundo',
+    keysTitle: 'Atalhos de teclado', k_undo: 'Desfazer ou refazer', undone: 'Desfeito', redone: 'Refeito', k_play: 'Play ou pausa', k_jump: 'Voltar ou avançar 5 segundos', k_frame: 'Quadro anterior ou próximo', k_second: 'Voltar ou avançar 1 segundo',
     k_cue: 'Legenda anterior ou próxima', k_drag: 'Liga ou desliga o arrastar no vídeo', k_new: 'Nova legenda no tempo atual', k_mute: 'Mudo', k_full: 'Tela cheia', k_help: 'Esta lista',
     tip_play: 'Play ou pausa · Espaço ou K', tip_prevCue: 'Legenda anterior · [', tip_nextCue: 'Próxima legenda · ]', tip_frameBack: 'Quadro anterior · Seta esquerda', tip_frameFwd: 'Próximo quadro · Seta direita',
     tip_rate: 'Velocidade de reprodução', tip_mute: 'Mudo · M', tip_volume: 'Volume', tip_loop: 'Repetir a parte cortada durante a reprodução', tip_full: 'Tela cheia · F', tip_seek: 'Arraste para percorrer o vídeo',
@@ -599,6 +599,13 @@ function syncSettingInputs() {
 
 const clock = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
+let scrubbing = false, pendingSeek = null;
+
+function scrubTo(t) {
+  if (video.seeking) { pendingSeek = t; return; }
+  video.currentTime = lastTime = t;
+}
+
 function frameLoop() {
   if (!exporting) {
     if (!video.paused && lastTime < settings.end && video.currentTime >= settings.end) {
@@ -608,14 +615,59 @@ function frameLoop() {
     lastTime = video.currentTime;
     followPlayback();
     drawPreview();
-    $('seek').value = video.currentTime;
+    if (!scrubbing) $('seek').value = video.currentTime;
     $('clock').textContent = `${clock(video.currentTime)} / ${clock(info.duration)}`;
     $('play').dataset.state = video.paused ? 'paused' : 'playing';
   }
   requestAnimationFrame(frameLoop);
 }
 
+const undoStack = [], redoStack = [];
+const UNDO_LIMIT = 100, UNDO_BURST_MS = 800;
+let lastSnapshot = null, lastChangeAt = 0, restoring = false;
+
+function snapshot() { return JSON.stringify({ settings, cues }); }
+
+function recordUndo() {
+  if (restoring) return;
+  const now = snapshot(), at = Date.now();
+  if (lastSnapshot !== null && now !== lastSnapshot && (at - lastChangeAt > UNDO_BURST_MS || !undoStack.length)) {
+    undoStack.push(lastSnapshot);
+    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+    redoStack.length = 0;
+  }
+  if (now !== lastSnapshot) lastChangeAt = at;
+  lastSnapshot = now;
+}
+
+function restore(text) {
+  const state = JSON.parse(text);
+  restoring = true;
+  try {
+    Object.assign(settings, state.settings);
+    cues = state.cues || [];
+    selected = null;
+    bindSettings(); renderPresets(); renderList(); changed();
+  } finally { restoring = false; }
+  lastSnapshot = snapshot();
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(snapshot());
+  restore(undoStack.pop());
+  status(T.undone);
+}
+
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(snapshot());
+  restore(redoStack.pop());
+  status(T.redone);
+}
+
 function changed() {
+  recordUndo();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => api('/api/project', JSON.stringify({ settings, cues }), 'application/json').catch(e => status(e.message)), 700);
   $('trimbar').style.left = `${settings.start / info.duration * 100}%`;
@@ -818,7 +870,7 @@ function showTab(name) {
 }
 
 function fillKeys() {
-  const rows = [['Space / K', 'k_play'], ['J / L', 'k_jump'], ['← / →', 'k_frame'], ['Shift + ← / →', 'k_second'], ['[ / ]', 'k_cue'], ['N', 'k_new'], ['M', 'k_mute'], ['G', 'k_drag'], ['F', 'k_full'], ['?', 'k_help']];
+  const rows = [['Space / K', 'k_play'], ['J / L', 'k_jump'], ['← / →', 'k_frame'], ['Shift + ← / →', 'k_second'], ['Ctrl + Z / Y', 'k_undo'], ['[ / ]', 'k_cue'], ['N', 'k_new'], ['M', 'k_mute'], ['G', 'k_drag'], ['F', 'k_full'], ['?', 'k_help']];
   $('keys').replaceChildren(...rows.map(([keys, text]) => el('tr', {},
     el('td', {}, ...keys.split(' ').map(k => k === '/' || k === '+' ? ` ${k} ` : el('kbd', { textContent: k }))), el('td', { textContent: T[text] }))));
 }
@@ -1005,6 +1057,7 @@ async function init() {
   if (!info.codecs.some(c => c.id === settings.codec) && info.codecs.length) settings.codec = info.codecs[0].id;
   $('seek').max = info.duration;
   bindSettings(); renderPresets(); renderList(); changed();
+  lastSnapshot = snapshot();
   loadFonts().catch(() => { $('fontStatus').textContent = T.fontFail; });
 
   let proxied = false;
@@ -1023,7 +1076,14 @@ async function init() {
     lastTime = video.currentTime;
     video.play();
   };
-  $('seek').oninput = e => { video.currentTime = lastTime = +e.target.value; };
+  video.addEventListener('seeked', () => {
+    if (pendingSeek === null) return;
+    const t = pendingSeek;
+    pendingSeek = null;
+    video.currentTime = lastTime = t;
+  });
+  $('seek').oninput = e => { scrubbing = true; scrubTo(+e.target.value); };
+  $('seek').onchange = () => { scrubbing = false; };
   $('prevCue').onclick = () => jumpCue(-1);
   $('nextCue').onclick = () => jumpCue(1);
   $('frameBack').onclick = () => stepFrames(-1);
@@ -1037,6 +1097,9 @@ async function init() {
       if (e.key === 'Escape') e.target.blur();
       return;
     }
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey, key = e.key.toLowerCase();
+    if (mod && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && key === 'y') { e.preventDefault(); redo(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (e.target.matches('input[type=range]') && k.startsWith('arrow')) return;

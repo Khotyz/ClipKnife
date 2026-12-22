@@ -1,5 +1,8 @@
 const EXTRA_TEXT = {
   'es': {
+  "k_undo": "Deshacer o rehacer",
+  "undone": "Deshecho",
+  "redone": "Rehecho",
   "setStart": "Inicio aquí",
   "setEnd": "Fin aquí",
   "start": "Inicio (s)",
@@ -218,6 +221,9 @@ const EXTRA_TEXT = {
   "nothing": "No se encontró texto."
 },
   'zh-CN': {
+  "k_undo": "撤销或重做",
+  "undone": "已撤销",
+  "redone": "已重做",
   "setStart": "从此处开始",
   "setEnd": "到此处结束",
   "start": "开始（s）",
@@ -436,6 +442,9 @@ const EXTRA_TEXT = {
   "nothing": "未找到文本。"
 },
   'fr': {
+  "k_undo": "Annuler ou rétablir",
+  "undone": "Annulé",
+  "redone": "Rétabli",
   "setStart": "Début ici",
   "setEnd": "Fin ici",
   "start": "Début (s)",
@@ -654,6 +663,9 @@ const EXTRA_TEXT = {
   "nothing": "Aucun texte trouvé."
 },
   'de': {
+  "k_undo": "Rückgängig oder Wiederholen",
+  "undone": "Rückgängig gemacht",
+  "redone": "Wiederholt",
   "setStart": "Hier starten",
   "setEnd": "Hier enden",
   "start": "Start (s)",
@@ -872,6 +884,9 @@ const EXTRA_TEXT = {
   "nothing": "Kein Text gefunden."
 },
   'ru': {
+  "k_undo": "Отменить или повторить",
+  "undone": "Отменено",
+  "redone": "Повторено",
   "setStart": "Начало здесь",
   "setEnd": "Конец здесь",
   "start": "Начало (с)",
@@ -1090,6 +1105,9 @@ const EXTRA_TEXT = {
   "nothing": "Текст не найден."
 },
   'ja': {
+  "k_undo": "元に戻す／やり直す",
+  "undone": "元に戻しました",
+  "redone": "やり直しました",
   "setStart": "ここを開始点に",
   "setEnd": "ここを終了点に",
   "start": "開始（秒）",

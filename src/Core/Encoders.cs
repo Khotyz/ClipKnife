@@ -30,6 +30,7 @@ namespace ClipKnife.Core
 
         public string Preference = "auto";
         public bool Detected { get; private set; }
+        public Dictionary<Codec, Dictionary<Vendor, string>> Matrix { get { return found; } }
 
         public static string[] Preferences { get { return new[] { "auto", "amd", "nvidia", "software" }; } }
 
@@ -81,7 +82,7 @@ namespace ClipKnife.Core
                         foreach (var name in names)
                         {
                             try { if (WorksName(ffmpeg, name)) return new KeyValuePair<KeyValuePair<Codec, Vendor>, string>(new KeyValuePair<Codec, Vendor>(codec, vendor), name); }
-                            catch (Exception) { }
+                            catch (Exception logged) { Log.Error("Encoders#1", logged); }
                         }
                         return new KeyValuePair<KeyValuePair<Codec, Vendor>, string>(new KeyValuePair<Codec, Vendor>(codec, vendor), null);
                     }));

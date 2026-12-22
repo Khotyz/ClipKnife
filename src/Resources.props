@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <EmbeddedResource Include="src\Web\index.html"><LogicalName>index.html</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="src\Web\studio.css"><LogicalName>studio.css</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="src\Web\studio.js"><LogicalName>studio.js</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="src\Web\presets.js"><LogicalName>presets.js</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="src\Web\lang.js"><LogicalName>lang.js</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="src\App\MainWindow.xaml"><LogicalName>MainWindow.xaml</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="assets\logo.png"><LogicalName>logo.png</LogicalName></EmbeddedResource>
+  </ItemGroup>
+</Project>

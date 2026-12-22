@@ -174,6 +174,11 @@ The studio is laid out in three columns: the video with its player, the caption 
 | G | Turn dragging captions on the video on or off |
 | ? | List of shortcuts |
 
+**Undo:** `Ctrl+Z` undoes and `Ctrl+Y` (or `Ctrl+Shift+Z`) redoes edits to captions and style. The previous saved project is kept next to it as `<video>.clipknife.json.bak`.
+
+**Suggested workflow: automatic subtitles.** To get captions without typing them, generate an SRT or VTT file with [auto-subs](https://github.com/tmoroney/auto-subs), a free open-source tool that transcribes speech locally.
+Export the subtitles, save the file next to the video with the same name (ClipKnife loads it automatically) or use **Import** in the studio, then fix the timing and style the captions here.
+
 **Fonts:** choose any font installed on the PC, one of the most used free fonts, or add a TTF, OTF, WOFF or WOFF2 file.
 The suggestions are ranked by popularity on Google Fonts and the font files come from the free [Fontsource](https://fontsource.org) API
 (open-source licenses). A font is downloaded only when you scroll to it or choose it, then cached in `%LocalAppData%\ClipKnife\fonts`.

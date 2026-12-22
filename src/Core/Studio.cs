@@ -63,10 +63,42 @@ namespace ClipKnife.Core
         }
     }
 
+    public static class LocalGuard
+    {
+        public const string Csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+        public static string NewToken()
+        {
+            var bytes = new byte[24];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+            return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+        }
+
+        public static bool TokenMatches(string given, string expected)
+        {
+            if (given == null || expected == null) return false;
+            int diff = given.Length ^ expected.Length;
+            for (int i = 0; i < expected.Length; i++)
+                diff |= (i < given.Length ? given[i] : 0) ^ expected[i];
+            return diff == 0;
+        }
+
+        public static bool HostAllowed(string host, int port)
+        {
+            return host == "127.0.0.1:" + port;
+        }
+
+        public static bool OriginAllowed(string origin, int port)
+        {
+            return string.IsNullOrEmpty(origin) || origin == "http://127.0.0.1:" + port;
+        }
+    }
+
     public class StudioServer : IDisposable
     {
         readonly HttpListener listener = new HttpListener();
-        readonly string token = Guid.NewGuid().ToString("N");
+        readonly string token = LocalGuard.NewToken();
+        readonly int port;
         readonly Func<string, Stream> asset;
         readonly string ffmpeg;
         readonly Encoders encoders;
@@ -94,9 +126,10 @@ namespace ClipKnife.Core
             probe.Start();
             int port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
-            listener.Prefixes.Add("http://localhost:" + port + "/");
+            this.port = port;
+            listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
             listener.Start();
-            Url = "http://localhost:" + port + "/?t=" + token;
+            Url = "http://127.0.0.1:" + port + "/?t=" + token;
             var thread = new Thread(Loop) { IsBackground = true };
             thread.Start();
         }
@@ -117,20 +150,26 @@ namespace ClipKnife.Core
             try
             {
                 string path = c.Request.Url.AbsolutePath;
-                if (path == "/" || path == "/studio.js" || path == "/presets.js" || path == "/lang.js" || path == "/studio.css")
+                c.Response.Headers["Content-Security-Policy"] = LocalGuard.Csp;
+                c.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                c.Response.Headers["Referrer-Policy"] = "no-referrer";
+                c.Response.Headers["Cache-Control"] = "no-store";
+                if (!LocalGuard.HostAllowed(c.Request.Headers["Host"], port) || !LocalGuard.OriginAllowed(c.Request.Headers["Origin"], port))
+                    c.Response.StatusCode = 403;
+                else if (path == "/" || path == "/studio.js" || path == "/presets.js" || path == "/lang.js" || path == "/studio.css")
                 {
                     string name = path == "/" ? "index.html" : path.Substring(1);
                     string type = name.EndsWith(".js") ? "text/javascript" : name.EndsWith(".css") ? "text/css" : "text/html";
                     using (var s = asset(name)) { c.Response.ContentType = type + "; charset=utf-8"; s.CopyTo(c.Response.OutputStream); }
                 }
-                else if (c.Request.QueryString["t"] != token) c.Response.StatusCode = 403;
+                else if (!LocalGuard.TokenMatches(c.Request.QueryString["t"], token)) c.Response.StatusCode = 403;
                 else if (path == "/media") SendFile(c, proxy ?? video.Path);
                 else if (path == "/api/state") Reply(c, State());
                 else if (path == "/api/fonts" && c.Request.HttpMethod == "GET") Reply(c, FontList());
                 else if (path.StartsWith("/fonts/") && c.Request.HttpMethod == "GET") SendFont(c, path.Substring(7));
                 else if (c.Request.HttpMethod != "POST") c.Response.StatusCode = 405;
                 else if (path == "/api/proxy") { MakeProxy(); Reply(c, new { ok = true }); }
-                else if (path == "/api/project") { File.WriteAllText(ProjectPath, Body(c), Encoding.UTF8); Reply(c, new { ok = true }); }
+                else if (path == "/api/project") { SaveProject(Body(c)); Reply(c, new { ok = true }); }
                 else if (path == "/api/fonts/refresh") Reply(c, FontRefresh());
                 else if (path == "/api/fonts/get") Reply(c, FontReply(fonts.Download(json.Deserialize<Dictionary<string, string>>(Body(c))["family"])));
                 else if (path == "/api/fonts/upload") Reply(c, FontReply(fonts.Save(c.Request.QueryString["name"], ReadAll(c.Request.InputStream))));
@@ -149,9 +188,9 @@ namespace ClipKnife.Core
             {
                 var known = e as UserError;
                 try { c.Response.StatusCode = 500; Reply(c, new { error = known != null ? Strings.Get(known.Message) + " " + known.Detail : e.Message }); }
-                catch (Exception) { }
+                catch (Exception logged) { Log.Error("Studio#1", logged); }
             }
-            finally { try { c.Response.Close(); } catch (Exception) { } }
+            finally { try { c.Response.Close(); } catch (Exception logged) { Log.Error("Studio#2", logged); } }
         }
 
         static byte[] ReadAll(Stream s)
@@ -170,7 +209,7 @@ namespace ClipKnife.Core
             var popular = fonts.Popular(out fresh);
             var installed = new List<string>();
             try { installed = InstalledFonts().Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList(); }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("Studio#3", logged); }
             return new { installed, popular, fresh, saved = fonts.Cached().Select(FontReply).ToList() };
         }
 
@@ -202,6 +241,22 @@ namespace ClipKnife.Core
             var bytes = Encoding.UTF8.GetBytes(json.Serialize(value));
             c.Response.ContentType = "application/json; charset=utf-8";
             c.Response.OutputStream.Write(bytes, 0, bytes.Length);
+        }
+
+        bool backedUp;
+
+        void SaveProject(string body)
+        {
+            lock (gate)
+            {
+                if (!backedUp && File.Exists(ProjectPath))
+                {
+                    try { File.Copy(ProjectPath, ProjectPath + ".bak", true); }
+                    catch (Exception logged) { Log.Error("Studio.Backup", logged); }
+                }
+                backedUp = true;
+                File.WriteAllText(ProjectPath, body, Encoding.UTF8);
+            }
         }
 
         string ProjectPath { get { return video.Path + ".clipknife.json"; } }
@@ -359,7 +414,7 @@ namespace ClipKnife.Core
                 }
                 if (w > 0 && h > 0) return new { output = file, bytes, width = w, height = h, label = Resolution.Label(w, h), frames, seconds };
             }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("Studio#4", logged); }
             return new { output = file, bytes, width = 0, height = 0, label = "", frames = 0L, seconds = 0.0 };
         }
 
@@ -370,17 +425,17 @@ namespace ClipKnife.Core
             lock (gate)
             {
                 if (export == null) return;
-                try { if (!export.HasExited) { export.Kill(); export.WaitForExit(); } } catch (Exception) { }
+                try { if (!export.HasExited) { export.Kill(); export.WaitForExit(); } } catch (Exception logged) { Log.Error("Studio#5", logged); }
                 export.Dispose(); export = null;
-                try { File.Delete(temp); } catch (Exception) { }
+                try { File.Delete(temp); } catch (Exception logged) { Log.Error("Studio#6", logged); }
             }
         }
 
         public void Dispose()
         {
             Cancel();
-            try { listener.Close(); } catch (Exception) { }
-            if (proxy != null) try { File.Delete(proxy); } catch (Exception) { }
+            try { listener.Close(); } catch (Exception logged) { Log.Error("Studio#7", logged); }
+            if (proxy != null) try { File.Delete(proxy); } catch (Exception logged) { Log.Error("Studio#8", logged); }
         }
     }
 }

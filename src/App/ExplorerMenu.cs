@@ -18,7 +18,7 @@ namespace ClipKnife.App
                     using (var key = Registry.CurrentUser.OpenSubKey(ShellVerbs.Root + "\\" + verb.Key))
                         if (key != null) return true;
             }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("ExplorerMenu#1", logged); }
             return false;
         }
 
@@ -30,22 +30,22 @@ namespace ClipKnife.App
                     foreach (var verb in ShellVerbs.All)
                     {
                         object value = saved == null ? null : saved.GetValue(verb.Name);
-                        if (value is int) settings.Set("shell_" + verb.Tool, (int)value == 1 ? "1" : "0");
+                        if (value is int) settings.SetShellVerb(verb.Tool, (int)value == 1);
                         else
                             using (var key = Registry.CurrentUser.OpenSubKey(ShellVerbs.Root + "\\" + verb.Key))
-                                settings.Set("shell_" + verb.Tool, key != null ? "1" : "0");
+                                settings.SetShellVerb(verb.Tool, key != null);
                     }
             }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("ExplorerMenu#2", logged); }
         }
 
         public static void Apply(Settings settings, string exe)
         {
-            bool on = settings.Get("shell_menu", "0") == "1";
-            bool modern = settings.Get("shell_win11", "0") == "1";
+            bool on = settings.ShellMenu;
+            bool modern = settings.ShellWindows11;
             foreach (var verb in ShellVerbs.All)
             {
-                bool shown = on && settings.Get("shell_" + verb.Tool, "1") == "1";
+                bool shown = on && settings.ShellVerb(verb.Tool);
                 if (shown && !modern) Register(verb, exe);
                 else Registry.CurrentUser.DeleteSubKeyTree(ShellVerbs.Root + "\\" + verb.Key, false);
                 if (!on && !modern) continue;

@@ -12,6 +12,7 @@ namespace ClipKnife.App
 {
     public partial class MainView
     {
+        const double DetailsDialogHeight = 430, HistoryDialogHeight = 560, QueueDialogHeight = 440, MessageDialogHeight = 200, NameDialogHeight = 180;
         History history;
         readonly List<Job> queue = new List<Job>();
 
@@ -108,7 +109,7 @@ namespace ClipKnife.App
             }
             body.Children.Add(table);
 
-            var d = Dialog(T_("det_title"), 880, 430);
+            var d = Dialog(T_("det_title"), 880, DetailsDialogHeight);
             StackPanel buttons;
             Frame(d, new ScrollViewer { Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, out buttons);
             Action_(buttons, T_("close"), d.Close);
@@ -119,7 +120,7 @@ namespace ClipKnife.App
         {
             if (running != null) return;
             history.Reload();
-            var d = Dialog(T_("hist_title"), 720, 560);
+            var d = Dialog(T_("hist_title"), 720, HistoryDialogHeight);
             var list = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
             HistoryEntry redo = null;
             if (history.Entries.Count == 0) list.Children.Add(Line(T_("hist_empty"), true, new Thickness(0)));
@@ -216,7 +217,7 @@ namespace ClipKnife.App
         void ShowQueue()
         {
             if (running != null) return;
-            var d = Dialog(T_("queue_title"), 720, 440);
+            var d = Dialog(T_("queue_title"), 720, QueueDialogHeight);
             var list = new ListBox();
             list.SetResourceReference(Control.BackgroundProperty, "Ctl");
             list.SetResourceReference(Control.ForegroundProperty, "Text");
@@ -296,7 +297,7 @@ namespace ClipKnife.App
 
         bool Message(string text, bool question, bool error)
         {
-            var d = Dialog("ClipKnife", 460, 200);
+            var d = Dialog("ClipKnife", 460, MessageDialogHeight);
             d.SizeToContent = SizeToContent.Height;
             d.MinHeight = 150;
             d.ResizeMode = ResizeMode.NoResize;
@@ -316,9 +317,41 @@ namespace ClipKnife.App
             return result;
         }
 
+        void ShowError(Exception error)
+        {
+            var known = error as UserError;
+            string detail = known != null ? known.Detail : error.Message;
+            bool ffmpeg = known != null && known.Message == "err_ffmpeg";
+            if (!ffmpeg) { Show(Describe(error), MessageBoxImage.Error); return; }
+            int choice = Choose(Describe(error), T_("ok"), T_("err_report"), T_("err_copy"));
+            if (choice == 1) Process.Start(ErrorReport.IssueUrl(BuildInfo.Repository, BuildInfo.Version, known.Command, detail));
+            else if (choice == 2) { try { Clipboard.SetText(ErrorReport.Body(BuildInfo.Version, known.Command, detail)); } catch (Exception logged) { Log.Error("Panels#clip", logged); } }
+        }
+
+        int Choose(string text, params string[] options)
+        {
+            var d = Dialog("ClipKnife", 500, MessageDialogHeight);
+            d.SizeToContent = SizeToContent.Height;
+            d.MinHeight = 150;
+            d.ResizeMode = ResizeMode.NoResize;
+            var body = Line(text, false, new Thickness(0));
+            body.FontSize = 14;
+            StackPanel buttons;
+            Frame(d, new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 360 }, out buttons);
+            int result = -1;
+            for (int i = 0; i < options.Length; i++)
+            {
+                int index = i;
+                var b = Action_(buttons, options[i], () => { result = index; d.Close(); });
+                if (i == 0) b.IsDefault = true;
+            }
+            Open(d);
+            return result;
+        }
+
         string AskName(string current)
         {
-            var d = Dialog(T_("pre_name"), 420, 180);
+            var d = Dialog(T_("pre_name"), 420, NameDialogHeight);
             d.ResizeMode = ResizeMode.NoResize;
             var box = new TextBox { Text = current, VerticalAlignment = VerticalAlignment.Top, MaxLength = 60 };
             StackPanel buttons;

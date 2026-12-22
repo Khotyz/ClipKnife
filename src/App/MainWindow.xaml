@@ -226,7 +226,10 @@
           <Button x:Name="Stop" DockPanel.Dock="Right" Content="{DynamicResource cancel}" Margin="0,0,8,0" Visibility="Collapsed"/>
           <Button x:Name="Reveal" DockPanel.Dock="Right" Content="{DynamicResource show}" Margin="0,0,8,0" Visibility="Collapsed"/>
           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-            <TextBlock x:Name="Status" Foreground="{DynamicResource Sub}" TextTrimming="CharacterEllipsis" Margin="0,0,0,7"/>
+            <DockPanel Margin="0,0,0,7">
+              <Button x:Name="ShowLog" DockPanel.Dock="Right" Content="{DynamicResource log_show}" Padding="8,1" FontSize="11" Margin="8,0,0,0"/>
+              <TextBlock x:Name="Status" Foreground="{DynamicResource Sub}" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
             <ProgressBar x:Name="Bar" Maximum="100"/>
           </StackPanel>
         </DockPanel>

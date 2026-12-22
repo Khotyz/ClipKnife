@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -56,12 +58,14 @@ namespace ClipKnife.App
             player.MediaOpened += (s, e) => PlayerOpened();
             player.MediaFailed += (s, e) => PlayerFailed();
             E<CheckBox>("TrSound").Click += (s, e) => player.IsMuted = !E<CheckBox>("TrSound").IsChecked.GetValueOrDefault();
-            trClock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+            trClock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(TrimClockMs) };
             trClock.Tick += (s, e) => PlayTick();
             E<TextBox>("TrStart").TextChanged += (s, e) => TrimFromText(true);
             E<TextBox>("TrEnd").TextChanged += (s, e) => TrimFromText(false);
-            trDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) };
-            trDelay.Tick += (s, e) => { trDelay.Stop(); RequestFrame(); };
+            trDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(TrimPreviewDebounceMs) };
+            trDelay.Tick += (s, e) => { trDelay.Stop(); RequestFrame(true); };
+            trSettle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(TrimSettleMs) };
+            trSettle.Tick += (s, e) => { trSettle.Stop(); RequestFrame(false); };
         }
 
         double FrameRate() { return source != null && source.Fps > 1 ? source.Fps : 30; }
@@ -107,7 +111,7 @@ namespace ClipKnife.App
             catch (Exception) { trFolder = null; }
             trGen++;
             Refresh();
-            RequestFrame();
+            RequestFrame(false);
             PreparePlayer();
         }
 
@@ -116,6 +120,7 @@ namespace ClipKnife.App
             trGen++;
             trBusy = trDirty = false;
             if (trDelay != null) trDelay.Stop();
+            if (trSettle != null) trSettle.Stop();
             var image = E<Image>("TrImage");
             image.Source = null;
             StopPlayer();
@@ -242,10 +247,18 @@ namespace ClipKnife.App
             if (trDelay == null) return;
             trDelay.Stop();
             trDelay.Start();
+            trSettle.Stop();
+            trSettle.Start();
+        }
+
+        public static bool TooHeavyForPlayer(MediaInfo info)
+        {
+            return info.Bytes > MaxDirectPlayBytes || info.Width > 1920 || info.Height > 1088 || info.Fps > 31 || info.BitRate > MaxDirectPlayBitRate;
         }
 
         static bool Native(MediaInfo info)
         {
+            if (TooHeavyForPlayer(info)) return false;
             string ext = System.IO.Path.GetExtension(info.Path).ToLowerInvariant();
             if (ext != ".mp4" && ext != ".m4v" && ext != ".mov") return false;
             foreach (var s in info.Streams)
@@ -296,7 +309,8 @@ namespace ClipKnife.App
             Refresh();
         }
 
-        bool trTried;
+        bool trTried, trDirtyFast;
+        DispatcherTimer trSettle;
 
         void BuildProxy()
         {
@@ -308,18 +322,28 @@ namespace ClipKnife.App
             Task.Factory.StartNew(() =>
             {
                 bool made = false;
-                try
+                foreach (bool hardware in new[] { true, false })
                 {
-                    var p = Proc.Start(exe, new[] { "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", input, "-map", "0:V:0", "-map", "0:a:0?",
-                        "-vf", "scale=-2:'min(480,ih)',format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "27", "-g", "15",
-                        "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", proxy });
-                    trProxy = p;
-                    p.StandardOutput.ReadToEndAsync();
-                    p.StandardError.ReadToEndAsync();
-                    p.WaitForExit();
-                    made = p.ExitCode == 0 && File.Exists(proxy);
+                    if (made || generation != trGen) break;
+                    try
+                    {
+                        var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error", "-y" };
+                        if (hardware) args.AddRange(new[] { "-hwaccel", "auto" });
+                        args.AddRange(new[] { "-i", input, "-map", "0:V:0", "-map", "0:a:0?",
+                            "-vf", "fps=fps='min(30,source_fps)',scale=-2:'min(480,ih)':flags=fast_bilinear,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "27", "-g", "15",
+                            "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", proxy });
+                        var p = Proc.Start(exe, args);
+                        trProxy = p;
+                        try { p.PriorityClass = ProcessPriorityClass.BelowNormal; }
+                        catch (Exception logged) { Log.Error("MainView.Trim#priority", logged); }
+                        p.StandardOutput.ReadToEndAsync();
+                        var errors = p.StandardError.ReadToEndAsync();
+                        p.WaitForExit();
+                        made = p.ExitCode == 0 && File.Exists(proxy);
+                        if (!made) Log.Warn("Preview proxy failed (hardware=" + hardware + "): " + errors.Result);
+                    }
+                    catch (Exception logged) { Log.Error("MainView.Trim#1", logged); }
                 }
-                catch (Exception) { }
                 Post(() =>
                 {
                     if (generation != trGen) return;
@@ -336,7 +360,7 @@ namespace ClipKnife.App
             trTried = false;
             if (trClock != null) trClock.Stop();
             try { if (trProxy != null && !trProxy.HasExited) trProxy.Kill(); }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("MainView.Trim#2", logged); }
             trProxy = null;
             var player = E<MediaElement>("TrPlayer");
             player.Stop();
@@ -347,8 +371,24 @@ namespace ClipKnife.App
 
         void SeekPlayer()
         {
+            if (trSeekTimer == null)
+            {
+                trSeekTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(TrimSeekThrottleMs) };
+                trSeekTimer.Tick += (s, e) => { trSeekTimer.Stop(); if (trSeekQueued) { trSeekQueued = false; ApplySeek(); trSeekTimer.Start(); } };
+            }
+            if (!trSeekTimer.IsEnabled) { ApplySeek(); trSeekTimer.Start(); trSeekQueued = false; }
+            else trSeekQueued = true;
+        }
+
+        void ApplySeek()
+        {
+            trSeekAt = DateTime.UtcNow;
             E<MediaElement>("TrPlayer").Position = TimeSpan.FromSeconds(trHead);
         }
+
+        DispatcherTimer trSeekTimer;
+        bool trSeekQueued;
+        DateTime trSeekAt = DateTime.MinValue;
 
         void TogglePlay()
         {
@@ -373,6 +413,7 @@ namespace ClipKnife.App
         {
             if (!trReady || !trPlaying) return;
             var player = E<MediaElement>("TrPlayer");
+            if ((DateTime.UtcNow - trSeekAt).TotalMilliseconds < TrimSeekSettleMs) return;
             double now = player.Position.TotalSeconds;
             if (now >= trEnd || now >= TrimLength - 0.02)
             {
@@ -384,20 +425,20 @@ namespace ClipKnife.App
             E<TextBlock>("TrClock").Text = Stamp(trHead) + " / " + Stamp(TrimLength);
         }
 
-        void RequestFrame()
+        void RequestFrame(bool fast)
         {
             if (source == null || ff == null || !ff.Found || trFolder == null || trReady) return;
-            if (trBusy) { trDirty = true; return; }
+            if (trBusy) { trDirty = true; trDirtyFast = fast; return; }
             trBusy = true;
             trDirty = false;
             int generation = trGen;
             double at = Math.Max(0, Math.Min(trHead, Math.Max(0, TrimLength - 0.05)));
-            string exe = ff.FFmpeg, input = source.Path, png = System.IO.Path.Combine(trFolder, "f" + (trSeq++) + ".png");
+            string exe = ff.FFmpeg, input = source.Path, png = System.IO.Path.Combine(trFolder, "f" + (trSeq++) + (fast ? ".jpg" : ".png"));
             Task.Factory.StartNew(() =>
             {
                 bool made = false;
-                try { made = Thumbnails.Render(exe, input, at, png, 960); }
-                catch (Exception) { }
+                try { made = Thumbnails.Render(exe, input, at, png, 960, fast); }
+                catch (Exception logged) { Log.Error("MainView.Trim#3", logged); }
                 Post(() =>
                 {
                     trBusy = false;
@@ -410,9 +451,9 @@ namespace ClipKnife.App
                             bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.UriSource = new Uri(png); bmp.EndInit();
                             E<Image>("TrImage").Source = bmp;
                         }
-                        catch (Exception) { }
+                        catch (Exception logged) { Log.Error("MainView.Trim#4", logged); }
                     }
-                    if (trDirty) RequestFrame();
+                    if (trDirty) RequestFrame(trDirtyFast);
                 });
             });
         }

@@ -66,6 +66,12 @@ static class CoreTests
         }
         Check("probe", m.Width == 1280 && m.Height == 720 && m.HasAudio && !q.HasAudio && Math.Abs(m.Duration - 8) < 0.2);
 
+        {
+            string slow = Path.Combine(dir, "slow.png"), quick = Path.Combine(dir, "quick.jpg");
+            Check("thumbnail accurate", Thumbnails.Render(ff.FFmpeg, src, 3.3, slow, 320) && new FileInfo(slow).Length > 0);
+            Check("thumbnail keyframes only", Thumbnails.Render(ff.FFmpeg, src, 3.3, quick, 320, true) && new FileInfo(quick).Length > 0);
+            Check("thumbnail past the end falls back", Thumbnails.Render(ff.FFmpeg, src, 7.9, Path.Combine(dir, "end.jpg"), 160, true));
+        }
         var c = Run("compress", new CompressJob { Source = m, MaxBytes = 1048576, Codec = Codec.H264 }, "c.mp4");
         Check("compress under limit", c.Bytes > 0 && c.Bytes <= 1048576);
         var v = Run("vertical", new VerticalJob { Source = m, OffsetX = -20 }, "v.mp4");
@@ -184,10 +190,29 @@ static class CoreTests
         Check("Windows 11 menu ids match", wired);
         Check("powershell quoting", ShellPackage.Quoted("C:\\O'Brien\u2019s") == "'C:\\O''Brien\u2019\u2019s'");
         Check("time parsing", Fmt.ParseTime("1:02:03.5") == 3723.5 && Fmt.ParseTime("x") < 0);
+        {
+            IStringProvider pt = new StringProvider("pt-BR"), en = new StringProvider("en"), bad = new StringProvider("xx");
+            Check("string providers are independent", pt.Get("cancel") == "Cancelar" && en.Get("cancel") == "Cancel" && bad.Language == "en" && pt.Has("cancel") && !pt.Has("nope"));
+            var before = Strings.Current;
+            Strings.Current = pt;
+            Check("injected provider is used", Strings.Get("cancel") == "Cancelar" && Strings.Language == "pt-BR");
+            Strings.Current = before;
+        }
         Check("quoting", Proc.Quote(@"C:\a b\") == "\"C:\\a b\\\\\"");
 
-        string pkg, sha;
-        Check("package choice", FFmpegSetup.PickPackage("aa  ffmpeg-master-latest-win64-gpl.zip\nbb  ffmpeg-n8.1-latest-win64-gpl-8.1.zip\ncc  ffmpeg-n9.1-latest-win64-gpl-9.1.zip\ndd  ffmpeg-n9.1-latest-win64-lgpl-9.1.zip\nee  ffmpeg-n9.1-latest-win64-gpl-shared-9.1.zip\n", out pkg, out sha) && sha == "cc");
+        var pin = FFmpegSetup.Pinned;
+        Check("ffmpeg pin", System.Text.RegularExpressions.Regex.IsMatch(pin.Sha256, "^[0-9a-f]{64}$") && pin.Urls.Length >= 2 && pin.File.Contains(pin.Version));
+        bool sameFile = true, secure = true;
+        foreach (var u in pin.Urls) { sameFile &= u.EndsWith("/" + pin.File); secure &= u.StartsWith("https://"); }
+        Check("ffmpeg mirrors share the pinned file", sameFile && secure);
+        string pinFile = Path.Combine(dir, "pin.bin");
+        File.WriteAllText(pinFile, "abc");
+        Check("ffmpeg verify", FFmpegSetup.Verify(pinFile, "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD") && !FFmpegSetup.Verify(pinFile, pin.Sha256));
+
+        Check("token compare", LocalGuard.TokenMatches("abc", "abc") && !LocalGuard.TokenMatches("abd", "abc") && !LocalGuard.TokenMatches("ab", "abc") && !LocalGuard.TokenMatches("abcd", "abc") && !LocalGuard.TokenMatches(null, "abc"));
+        Check("host guard", LocalGuard.HostAllowed("127.0.0.1:5000", 5000) && !LocalGuard.HostAllowed("localhost:5000", 5000) && !LocalGuard.HostAllowed("evil.com:5000", 5000) && !LocalGuard.HostAllowed(null, 5000));
+        Check("origin guard", LocalGuard.OriginAllowed(null, 5000) && LocalGuard.OriginAllowed("http://127.0.0.1:5000", 5000) && !LocalGuard.OriginAllowed("http://evil.com", 5000) && !LocalGuard.OriginAllowed("null", 5000));
+        Check("token length", LocalGuard.NewToken().Length == 48 && LocalGuard.NewToken() != LocalGuard.NewToken());
 
         string rel = "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://x\",\"assets\":[{\"name\":\"ClipKnife-Portable.exe\",\"browser_download_url\":\"https://x/e\",\"digest\":\"sha256:" + new string('a', 64) + "\"}]}";
         Check("update needs digest", Updater.Parse(rel.Replace("sha256:", "md5:"), "1.1.9") == null);
@@ -198,7 +223,32 @@ static class CoreTests
         File.WriteAllText(exe, "old"); File.WriteAllText(fresh, "new");
         Updater.Swap(exe, fresh, exe + ".old");
         Check("update swap", File.ReadAllText(exe) == "new" && File.ReadAllText(exe + ".old") == "old");
+        File.WriteAllText(Updater.PendingFile(exe), "0");
+        Check("first boot is allowed", !Updater.NeedsRollback(exe) && File.ReadAllText(Updater.PendingFile(exe)) == "1");
+        Check("second boot rolls back", Updater.NeedsRollback(exe) && Updater.Rollback(exe) && File.ReadAllText(exe) == "old" && !File.Exists(Updater.PendingFile(exe)));
+        File.WriteAllText(exe + ".old", "old2"); File.WriteAllText(Updater.PendingFile(exe), "1");
+        Updater.Confirm(exe);
+        Check("confirm cleans up", !File.Exists(exe + ".old") && !File.Exists(Updater.PendingFile(exe)) && !File.Exists(exe + ".bad"));
+        Check("no backup no rollback", !Updater.Rollback(exe));
 
+        {
+            var table = new Dictionary<Codec, Dictionary<Vendor, string>> { { Codec.H264, new Dictionary<Vendor, string> { { Vendor.Nvidia, "h264_nvenc" }, { Vendor.Software, "libx264" } } }, { Codec.Av1, new Dictionary<Vendor, string> { { Vendor.Amd, "av1_amf" } } } };
+            Dictionary<Codec, Dictionary<Vendor, string>> back;
+            Check("encoder cache roundtrip", EncoderCache.TryParse(EncoderCache.Serialize(table), out back) && back[Codec.H264][Vendor.Nvidia] == "h264_nvenc" && back[Codec.Av1][Vendor.Amd] == "av1_amf" && back.Count == 2);
+            Check("encoder cache rejects junk", !EncoderCache.TryParse("nonsense", out back) && !EncoderCache.TryParse("", out back) && !EncoderCache.TryParse("H264:Gpu=x;", out back));
+            Check("encoder cache key", EncoderCache.Key("a", "amd") != EncoderCache.Key("a", "nvidia") && EncoderCache.Key("a", "amd") != EncoderCache.Key("b", "amd"));
+            var now = new DateTime(2026, 5, 10, 0, 0, 0, DateTimeKind.Utc);
+            Check("encoder cache age", EncoderCache.Fresh(now.AddDays(-1).Ticks.ToString(), now) && !EncoderCache.Fresh(now.AddDays(-8).Ticks.ToString(), now) && !EncoderCache.Fresh("x", now));
+        }
+        {
+            var old = Settings.FromLines(new[] { "auto_update=true", "shell_menu=1", "driver_prompt=No", "language=de", "enc_cache=x", "custom=7" });
+            Check("settings migrate flags", old.AutoUpdate && old.ShellMenu && !old.DriverPrompt && old.Language == "de" && old.Get("custom", "") == "7");
+            Check("settings migrate drops cache", old.EncoderCacheData == "" && old.Get("settings_version", "") == Settings.SchemaVersion.ToString());
+            var blank = Settings.FromLines(new string[0]);
+            Check("settings defaults", blank.AutoUpdate && blank.DriverPrompt && !blank.ShellMenu && blank.Tool == "Compress" && blank.Encoder == "auto" && blank.Language == null && !blank.ShellMenuAnswered && blank.ShellVerb("trim"));
+            blank.ShellMenu = true; blank.SetShellVerb("trim", false);
+            Check("settings typed roundtrip", blank.ShellMenu && blank.ShellMenuAnswered && !blank.ShellVerb("trim") && blank.ShellVerb("gif"));
+        }
         var listed = Encoders.ParseList(" V....D h264_nvenc           NVIDIA NVENC H.264 encoder\n V....D hevc_amf              AMD AMF HEVC encoder\n A....D aac                   AAC\n V..... libx264               x264\n");
         Check("encoder list", listed.Contains("h264_nvenc") && listed.Contains("hevc_amf") && listed.Contains("libx264") && !listed.Contains("aac"));
         Check("encoder preference", Encoders.ValidPreference("NVIDIA") && Encoders.ValidPreference("auto") && !Encoders.ValidPreference("intel") && !Encoders.ValidPreference(null));
@@ -226,6 +276,11 @@ static class CoreTests
 
         var plan = CompressJob.MakePlan(new MediaInfo { Duration = 60, Width = 1920, Height = 1080, Fps = 30, HasAudio = true }, 20 * 1048576.0, Codec.Hevc, true);
         Check("compress budget", plan.VideoKbps > 2500 && plan.VideoKbps < 2650);
+        Check("compress targets 97 percent", Math.Abs(CompressJob.TargetFill - 0.97) < 1e-9 && Math.Abs(plan.VideoKbps * 1000 * 60 + 128 * 1000 * 60 - 20 * 1048576.0 * 8 * 0.97) < 1000);
+        Check("compress keeps a landing at 95 percent", CompressJob.NextBitrate(1000, 95, 100, false, 1) == 0);
+        Check("compress retries below 93 percent", CompressJob.NextBitrate(1000, 90, 100, false, 1) > 1000 && CompressJob.NextBitrate(1000, 92.9, 100, false, 1) > 1000);
+        Check("compress retries only once", CompressJob.NextBitrate(1000, 90, 100, true, 2) == 0 && CompressJob.NextBitrate(1000, 90, 100, false, 4) == 0);
+        Check("compress shrinks when over the limit", CompressJob.NextBitrate(1000, 120, 100, true, 2) < 1000 && CompressJob.NextBitrate(1000, 100.5, 100, false, 1) < 1000);
 
         Check("popular fonts parse", FontCatalog.ParsePopular(")]}'\n{\"familyMetadataList\":[{\"family\":\"Zed\",\"popularity\":3,\"category\":\"Sans Serif\"},{\"family\":\"Mono One\",\"popularity\":1,\"category\":\"Monospace\"},{\"family\":\"Alpha Beta\",\"popularity\":2,\"category\":\"Display\"}]}").SequenceEqual(new[] { "Alpha Beta", "Zed" }));
         Check("font weight", FontCatalog.PickWeight(new[] { 400, 500, 800, 900 }) == 800 && FontCatalog.PickWeight(new[] { 400, 300 }) == 400 && FontCatalog.PickWeight(new int[0]) == 0);

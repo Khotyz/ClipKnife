@@ -4,7 +4,20 @@ namespace ClipKnife.Core
 {
     public static partial class Strings
     {
-        public static string Language = "en";
+        static IStringProvider current;
+
+        public static IStringProvider Current
+        {
+            get { return current ?? (current = new StringProvider("en")); }
+            set { current = value; }
+        }
+
+        public static string Language
+        {
+            get { return Current.Language; }
+            set { Current = new StringProvider(value); }
+        }
+
         static readonly Dictionary<string, string[]> table = new Dictionary<string, string[]>
         {
             { "nav_captions", new[] { "Caption studio", "Estúdio de legendas" } },
@@ -361,6 +374,21 @@ namespace ClipKnife.Core
             { "tip_ShellUpdate", new[] { "A newer version of the Windows 11 menu is available", "Há uma versão mais nova do menu do Windows 11" } },
             { "tip_AutoUpdateBox", new[] { "Look for a new version each time the app opens", "Procura uma versão nova toda vez que o app abre" } },
             { "tip_StatusDot", new[] { "Green means FFmpeg and an encoder are ready", "Verde significa que o FFmpeg e um encoder estão prontos" } },
+            { "log_show", new[] { "Show log", "Ver log" } },
+            { "tip_ShowLog", new[] { "Open the log file to see what went wrong", "Abre o arquivo de log para ver o que deu errado" } },
+            { "ff_consent", new[] { "ClipKnife needs FFmpeg to work. It is a free program of about {0} MB. The download is checked against a known fingerprint before it is used.", "O ClipKnife precisa do FFmpeg para funcionar. É um programa gratuito de cerca de {0} MB. O download é conferido com uma impressão digital conhecida antes de ser usado." } },
+            { "ff_install", new[] { "Install FFmpeg ({0} MB)", "Instalar o FFmpeg ({0} MB)" } },
+            { "ff_browse", new[] { "I already have it, choose the file", "Eu já tenho, escolher o arquivo" } },
+            { "ff_path", new[] { "Use the one from PATH", "Usar o que está no PATH" } },
+            { "ff_not_found", new[] { "FFmpeg was not found there.", "O FFmpeg não foi encontrado." } },
+            { "ff_bad_folder", new[] { "That folder needs both ffmpeg.exe and ffprobe.exe.", "Essa pasta precisa ter ffmpeg.exe e ffprobe.exe." } },
+            { "err_report", new[] { "Report issue", "Reportar problema" } },
+            { "err_copy", new[] { "Copy details", "Copiar detalhes" } },
+            { "err_hint_disk", new[] { "Tip: the disk is full. Free some space or pick another output folder.", "Dica: o disco está cheio. Libere espaço ou escolha outra pasta de saída." } },
+            { "err_hint_access", new[] { "Tip: a file is locked or protected. Close other programs using it or pick another folder.", "Dica: um arquivo está bloqueado ou protegido. Feche outros programas que o usam ou escolha outra pasta." } },
+            { "err_hint_encoder", new[] { "Tip: the chosen encoder could not start. Pick Software in Settings or update your graphics driver.", "Dica: o encoder escolhido não iniciou. Escolha Software nas configurações ou atualize o driver de vídeo." } },
+            { "err_hint_input", new[] { "Tip: the input file could not be read. It may be damaged or still being written.", "Dica: não foi possível ler o arquivo de entrada. Ele pode estar danificado ou ainda sendo gravado." } },
+            { "err_hint_invalid", new[] { "Tip: FFmpeg rejected one of the options. Try another codec, container or quality.", "Dica: o FFmpeg recusou uma das opções. Tente outro codec, contêiner ou qualidade." } },
         };
 
         public static readonly string[][] Languages =
@@ -389,14 +417,16 @@ namespace ClipKnife.Core
 
         public static IEnumerable<string> Keys { get { return table.Keys; } }
 
-        public static string Get(string key, params object[] args)
+        public static string Get(string key, params object[] args) { return Current.Get(key, args); }
+
+        public static string Lookup(string language, string key, params object[] args)
         {
             string[] v;
             if (!table.TryGetValue(key, out v)) return key;
-            string s = v[Language == "pt-BR" ? 1 : 0];
+            string s = v[language == "pt-BR" ? 1 : 0];
             Dictionary<string, string> other;
             string translated;
-            if (extra.TryGetValue(Language, out other) && other.TryGetValue(key, out translated)) s = translated;
+            if (extra.TryGetValue(language, out other) && other.TryGetValue(key, out translated)) s = translated;
             return args.Length == 0 ? s : string.Format(s, args);
         }
     }

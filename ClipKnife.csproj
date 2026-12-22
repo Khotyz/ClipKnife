@@ -14,6 +14,12 @@
     <CodePage>65001</CodePage>
     <OutputPath>bin\$(Configuration)\</OutputPath>
   </PropertyGroup>
+  <PropertyGroup>
+    <ShellOptional>true</ShellOptional>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <ShellOptional>false</ShellOptional>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
@@ -39,29 +45,10 @@
     <Compile Include="src\Core\*.cs" />
     <Compile Include="src\App\*.cs" />
   </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="src\Web\index.html">
-      <LogicalName>index.html</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="src\Web\studio.css">
-      <LogicalName>studio.css</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="src\Web\studio.js">
-      <LogicalName>studio.js</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="src\Web\presets.js">
-      <LogicalName>presets.js</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="src\App\MainWindow.xaml">
-      <LogicalName>MainWindow.xaml</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="assets\logo.png">
-      <LogicalName>logo.png</LogicalName>
-    </EmbeddedResource>
-  </ItemGroup>
+  <Import Project="src\Resources.props" />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Target Name="BuildShellComponent" Condition="'$(OS)' == 'Windows_NT'" Inputs="src\Shell\ClipKnifeShell.cpp;src\Shell\ClipKnifeShell.def;src\Shell\AppxManifest.xml;src\Shell\build-shell.ps1" Outputs="build\shell\ClipKnife.Shell.dll;build\shell\ClipKnife.Shell.msix">
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File src\Shell\build-shell.ps1" WorkingDirectory="$(MSBuildProjectDirectory)" ContinueOnError="true" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File src\Shell\build-shell.ps1" WorkingDirectory="$(MSBuildProjectDirectory)" ContinueOnError="$(ShellOptional)" />
   </Target>
   <Target Name="EmbedShellComponent" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildShellComponent">
     <ItemGroup>

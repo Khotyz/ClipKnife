@@ -124,7 +124,7 @@ namespace ClipKnife.Core
                     return list;
                 }
             }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("Fonts#1", logged); }
             bool fresh;
             return Popular(out fresh);
         }

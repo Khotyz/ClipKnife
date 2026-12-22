@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     branches: [main]
+    tags: ['[0-9]*']
   workflow_dispatch:
 
 permissions:
@@ -33,6 +34,13 @@ jobs:
           case "$version" in
             [0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "Version in src/Core/BuildInfo.cs must look like 1.2.3" >&2; exit 1 ;;
+          esac
+          case "$GITHUB_REF" in
+            refs/tags/*)
+              if [ "${GITHUB_REF#refs/tags/}" != "$version" ]; then
+                echo "Tag ${GITHUB_REF#refs/tags/} does not match BuildInfo.Version $version" >&2
+                exit 1
+              fi ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -92,6 +100,23 @@ jobs:
       - name: Build
         shell: cmd
         run: call build.bat
+
+      - name: Check the built version
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\ClipKnife.exe -ArgumentList '--self-test', $env:VERSION -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The built app failed its self-test for version $env:VERSION (exit code $($p.ExitCode))" }
+
+      - name: Install FFmpeg for the tests
+        shell: pwsh
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Run the core tests on Windows
+        shell: cmd
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /out:"%RUNNER_TEMP%\tests.exe" /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll src\Core\*.cs tests\CoreTests.cs
+          if errorlevel 1 exit /b 1
+          "%RUNNER_TEMP%\tests.exe"
 
       - name: Build the installer
         shell: pwsh

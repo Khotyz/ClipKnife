@@ -186,7 +186,7 @@ namespace ClipKnife.App
                 {
                     int index = i;
                     string png = Path.Combine(folder, index + ".png");
-                    try { if (!Thumbnails.Render(exe, input, times[index], png, 160)) continue; }
+                    try { if (!Thumbnails.Render(exe, input, times[index], png, 160, true)) continue; }
                     catch (Exception) { continue; }
                     Post(() =>
                     {
@@ -197,7 +197,7 @@ namespace ClipKnife.App
                             bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.UriSource = new Uri(png); bmp.EndInit();
                             images[index].Source = bmp;
                         }
-                        catch (Exception) { }
+                        catch (Exception logged) { Log.Error("MainView.Extras#1", logged); }
                     });
                 }
                 if (generation != thumbGeneration) Remove(folder);
@@ -221,7 +221,7 @@ namespace ClipKnife.App
         static void Remove(string folder)
         {
             try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("MainView.Extras#2", logged); }
         }
 
         void ShowShellButton()
@@ -246,18 +246,18 @@ namespace ClipKnife.App
             if (classic || modern)
             {
                 ExplorerMenu.Adopt(settings);
-                settings.Set("shell_menu", "1");
-                settings.Set("shell_win11", modern ? "1" : "0");
+                settings.ShellMenu = true;
+                settings.ShellWindows11 = modern;
                 settings.Save();
                 RefreshShellMenu();
                 return;
             }
-            if (settings.Get("shell_menu", null) == null) { WhenIdle(OfferShellMenu); return; }
+            if (!settings.ShellMenuAnswered) { WhenIdle(OfferShellMenu); return; }
             if (state == PackageState.Unknown) return;
-            if (settings.Get("shell_menu", "0") == "1" || settings.Get("shell_win11", "0") == "1")
+            if (settings.ShellMenu || settings.ShellWindows11)
             {
-                settings.Set("shell_menu", "0");
-                settings.Set("shell_win11", "0");
+                settings.ShellMenu = false;
+                settings.ShellWindows11 = false;
                 settings.Save();
             }
         }
@@ -271,7 +271,7 @@ namespace ClipKnife.App
 
         void OfferModernMenu()
         {
-            if (!ShellComponent.Available || settings.Get("shell_win11", null) != null || settings.Get("shell_menu", "0") != "1") return;
+            if (!ShellComponent.Available || settings.ShellWindows11Answered || !settings.ShellMenu) return;
             if (Ask(T_("shell_win11_ask"))) InstallModernMenu();
             else RememberModernMenu(false);
         }
@@ -306,21 +306,21 @@ namespace ClipKnife.App
 
         void RememberShellMenu(bool on)
         {
-            settings.Set("shell_menu", on ? "1" : "0");
+            settings.ShellMenu = on;
             settings.Save();
             if (RefreshShellMenu()) Status(on ? "shell_added" : "shell_removed");
         }
 
         void RememberModernMenu(bool on)
         {
-            settings.Set("shell_win11", on ? "1" : "0");
+            settings.ShellWindows11 = on;
             settings.Save();
             RefreshShellMenu();
         }
 
         bool RefreshShellMenu()
         {
-            if (settings.Get("shell_menu", null) == null && settings.Get("shell_win11", null) == null) return true;
+            if (!settings.ShellMenuAnswered && !settings.ShellWindows11Answered) return true;
             try
             {
                 ExplorerMenu.Apply(settings, ExePath);
@@ -337,16 +337,16 @@ namespace ClipKnife.App
         void ShowShellDialog()
         {
             if (running != null) return;
-            bool on = settings.Get("shell_menu", "0") == "1";
-            bool modern = settings.Get("shell_win11", "0") == "1";
-            var d = Dialog(T_("shell_title"), 600, ShellComponent.Windows11 ? 480 : 320);
+            bool on = settings.ShellMenu;
+            bool modern = settings.ShellWindows11;
+            var d = Dialog(T_("shell_title"), 600, ShellComponent.Windows11 ? ShellDialogHeightWindows11 : ShellDialogHeight);
             var body = new StackPanel();
             body.Children.Add(Line(T_("shell_choose"), false, new Thickness(0, 0, 0, 10)));
             var boxes = new CheckBox[ShellVerbs.All.Length];
             for (int i = 0; i < boxes.Length; i++)
             {
                 var verb = ShellVerbs.All[i];
-                boxes[i] = new CheckBox { Content = T_(verb.Label), IsChecked = settings.Get("shell_" + verb.Tool, "1") == "1" };
+                boxes[i] = new CheckBox { Content = T_(verb.Label), IsChecked = settings.ShellVerb(verb.Tool) };
                 body.Children.Add(boxes[i]);
             }
             Action next = null;
@@ -397,7 +397,7 @@ namespace ClipKnife.App
 
         void SaveShellChoices(CheckBox[] boxes, bool on)
         {
-            for (int i = 0; i < boxes.Length; i++) settings.Set("shell_" + ShellVerbs.All[i].Tool, boxes[i].IsChecked == true ? "1" : "0");
+            for (int i = 0; i < boxes.Length; i++) settings.SetShellVerb(ShellVerbs.All[i].Tool, boxes[i].IsChecked == true);
             RememberShellMenu(on);
         }
     }

@@ -10,18 +10,53 @@ namespace ClipKnife.Core
 {
     public class FFmpegSetup
     {
-        const string BaseUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/";
+        public class Build { public string Version, File, Sha256; public string[] Urls; }
+
+        public static readonly Build Pinned = new Build
+        {
+            Version = "9.0.2",
+            File = "ffmpeg-9.0.2-essentials_build.zip",
+            Sha256 = "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
+            Urls = new[]
+            {
+                "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip",
+                "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.0.2-essentials_build.zip"
+            }
+        };
+
+        public const int DownloadMegabytes = 110;
+
         public string FFmpeg, FFprobe;
         public bool Found { get { return FFmpeg != null && FFprobe != null; } }
 
-        public static FFmpegSetup Locate(string appDir)
+        public static FFmpegSetup LocateOnPath()
         {
-            var dirs = new List<string> { Path.Combine(appDir, "ffmpeg"), appDir, Path.Combine(DataDir(), "ffmpeg") };
+            var dirs = new List<string>();
+            foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+                if (d.Trim().Length > 0) dirs.Add(d.Trim().Trim('"'));
+            return Find(dirs);
+        }
+
+        public static FFmpegSetup InFolder(string folder)
+        {
+            return string.IsNullOrEmpty(folder) ? new FFmpegSetup() : Find(new List<string> { folder });
+        }
+
+        public static FFmpegSetup Locate(string appDir, string custom = null)
+        {
+            var dirs = new List<string>();
+            if (!string.IsNullOrEmpty(custom)) dirs.Add(custom);
+            dirs.AddRange(new[] { Path.Combine(appDir, "ffmpeg"), appDir, Path.Combine(DataDir(), "ffmpeg") });
             foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
                 if (d.Trim().Length > 0) dirs.Add(d.Trim().Trim('"'));
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             dirs.Add(Path.Combine(local, @"Microsoft\WinGet\Links"));
             dirs.Add(@"C:\ffmpeg\bin");
+            return Find(dirs);
+        }
+
+        static FFmpegSetup Find(List<string> dirs)
+        {
             string ext = Path.DirectorySeparatorChar == '\\' ? ".exe" : "";
             foreach (var d in dirs)
             {
@@ -52,9 +87,6 @@ namespace ClipKnife.Core
             catch (Exception) { return false; }
         }
 
-        const string MirrorUrl = "https://www.gyan.dev/ffmpeg/builds/";
-        const string MirrorPackage = "ffmpeg-release-essentials.zip";
-
         public static void Download(string appDir, JobContext ctx)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -64,64 +96,39 @@ namespace ClipKnife.Core
             string zip = Path.Combine(target, "download.tmp");
             try
             {
-                try { DownloadFrom(target, zip, ctx, false); }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception)
+                Exception last = null;
+                foreach (var url in Pinned.Urls)
                 {
-                    try { File.Delete(zip); } catch (Exception) { }
-                    ctx.Progress(0, "st_downloading");
-                    DownloadFrom(target, zip, ctx, true);
+                    try { DownloadFrom(Pinned, url, target, zip, ctx); return; }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception e)
+                    {
+                        last = e;
+                        Log.Error("FFmpeg download from " + url, e);
+                        try { File.Delete(zip); } catch (Exception logged) { Log.Error("FFmpegSetup#3", logged); }
+                        ctx.Progress(0, "st_downloading");
+                    }
                 }
+                var known = last as UserError;
+                throw known ?? new UserError("err_download", last == null ? "" : last.Message);
             }
-            finally { try { File.Delete(zip); } catch (Exception) { } }
+            finally { try { File.Delete(zip); } catch (Exception logged) { Log.Error("FFmpegSetup#1", logged); } }
         }
 
-        static void DownloadFrom(string target, string zip, JobContext ctx, bool mirror)
+        static void DownloadFrom(Build build, string url, string target, string zip, JobContext ctx)
         {
-            string baseUrl = mirror ? MirrorUrl : BaseUrl, package, hash;
-            if (mirror)
-            {
-                package = MirrorPackage;
-                string text;
-                using (var wc = new WebClient()) text = wc.DownloadString(MirrorUrl + MirrorPackage + ".sha256");
-                var parts = text.Trim().Split(new[] { ' ', '*', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length == 0 || parts[0].Length != 64) throw new UserError("err_download", "Invalid checksum from mirror");
-                hash = parts[0];
-            }
-            else
-            {
-                string sums;
-                using (var wc = new WebClient()) sums = wc.DownloadString(BaseUrl + "checksums.sha256");
-                if (!PickPackage(sums, out package, out hash)) throw new UserError("err_download", "No matching package in checksums.sha256");
-            }
-
-            Fetch(baseUrl + package, zip, ctx);
-            if (!string.Equals(Sha256(zip), hash, StringComparison.OrdinalIgnoreCase))
-                throw new UserError("err_download", "SHA-256 mismatch");
-
+            Fetch(url, zip, ctx);
+            if (!Verify(zip, build.Sha256)) throw new UserError("err_download", "SHA-256 mismatch");
             ctx.Progress(100, "st_unpacking");
             Unpack(zip, target);
             File.WriteAllText(Path.Combine(target, "SOURCE.txt"),
-                "FFmpeg (GPL build) downloaded by ClipKnife.\r\nPackage: " + package + "\r\nFrom: " + baseUrl + package +
-                "\r\nSHA-256: " + hash + "\r\nSource code: https://ffmpeg.org/download.html\r\n");
+                "FFmpeg (GPL build) downloaded by ClipKnife.\r\nVersion: " + build.Version + "\r\nPackage: " + build.File + "\r\nFrom: " + url +
+                "\r\nSHA-256: " + build.Sha256 + "\r\nSource code: https://ffmpeg.org/download.html\r\n");
         }
 
-        public static bool PickPackage(string checksums, out string package, out string hash)
+        public static bool Verify(string file, string expected)
         {
-            package = hash = null;
-            Version best = null;
-            foreach (var line in checksums.Split('\n'))
-            {
-                var parts = line.Trim().Split(new[] { ' ', '*' }, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length != 2) continue;
-                var m = Regex.Match(parts[1], @"^ffmpeg-n(\d+\.\d+)-latest-win64-gpl-\1\.zip$");
-                Version v;
-                if (m.Success) v = new Version(m.Groups[1].Value);
-                else if (parts[1] == "ffmpeg-master-latest-win64-gpl.zip") v = new Version(0, 0);
-                else continue;
-                if (best == null || v > best) { best = v; hash = parts[0]; package = parts[1]; }
-            }
-            return package != null;
+            return string.Equals(Sha256(file), expected, StringComparison.OrdinalIgnoreCase);
         }
 
         public static void Unpack(string zip, string target)

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace ClipKnife.Core
 {
-    public class ProcResult { public int Code; public string Output; public string Error; }
+    public class ProcResult { public int Code; public string Output; public string Error; public string Command; }
 
     public class JobContext
     {
@@ -28,7 +28,7 @@ namespace ClipKnife.Core
             lock (gate) { Cancelled = true; if (current != null) Kill(current); }
         }
 
-        static void Kill(Process p) { try { if (!p.HasExited) p.Kill(); } catch (Exception) { } }
+        static void Kill(Process p) { try { if (!p.HasExited) p.Kill(); } catch (Exception logged) { Log.Error("Proc#1", logged); } }
 
         public void ThrowIfCancelled() { if (Cancelled) throw new OperationCanceledException(); }
     }
@@ -75,7 +75,7 @@ namespace ClipKnife.Core
             {
                 var o = p.StandardOutput.ReadToEndAsync();
                 var e = p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch (Exception) { } p.WaitForExit(); }
+                if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch (Exception logged) { Log.Error("Proc#2", logged); } p.WaitForExit(); }
                 return new ProcResult { Code = p.ExitCode, Output = o.Result, Error = e.Result };
             }
         }
@@ -112,7 +112,7 @@ namespace ClipKnife.Core
                 p.WaitForExit();
                 job.TimeLeft = null;
                 job.ThrowIfCancelled();
-                return new ProcResult { Code = p.ExitCode, Output = "", Error = e.Result };
+                return new ProcResult { Code = p.ExitCode, Output = "", Error = e.Result, Command = Quote(ffmpeg) + " " + string.Join(" ", all.ConvertAll(Quote).ToArray()) };
             }
         }
     }

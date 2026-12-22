@@ -8,7 +8,7 @@ namespace ClipKnife.Core
 {
     public class UserError : Exception
     {
-        public string Detail;
+        public string Detail, Command;
         public UserError(string key, string detail = "") : base(key) { Detail = detail; }
     }
 
@@ -61,7 +61,7 @@ namespace ClipKnife.Core
             }
             finally
             {
-                try { Directory.Delete(work, true); } catch (Exception) { }
+                try { Directory.Delete(work, true); } catch (Exception logged) { Log.Error("Jobs#1", logged); }
             }
         }
 
@@ -80,7 +80,9 @@ namespace ClipKnife.Core
 
         protected static void Check(ProcResult r, string file)
         {
-            if (r.Code != 0 || !File.Exists(file) || new FileInfo(file).Length == 0) throw new UserError("err_ffmpeg", r.Error.Trim());
+            if (r.Code == 0 && File.Exists(file) && new FileInfo(file).Length > 0) return;
+            Log.Warn("FFmpeg exited with " + r.Code + ": " + r.Command + Environment.NewLine + r.Error);
+            throw new UserError("err_ffmpeg", r.Error.Trim()) { Command = r.Command };
         }
 
         protected static readonly string[] Aac = { "-c:a", "aac", "-b:a", "192k" };
@@ -153,9 +155,20 @@ namespace ClipKnife.Core
             return shortSide > 360 ? 360 : 0;
         }
 
+        public const double TargetFill = 0.97, RetryBelow = 0.93, Safety = 0.985;
+        const int MaxPasses = 4;
+
+        public static double NextBitrate(double kbps, double size, double maxBytes, bool triedUp, int pass)
+        {
+            double ratio = size / maxBytes;
+            if (ratio > 1.0) return kbps / ratio * Safety;
+            if (ratio < RetryBelow && !triedUp && pass < MaxPasses) return kbps * Safety / ratio;
+            return 0;
+        }
+
         public static Plan MakePlan(MediaInfo m, double maxBytes, Codec c, bool autoScale)
         {
-            double budget = maxBytes * 8 * 0.97;
+            double budget = maxBytes * 8 * TargetFill;
             var p = new Plan { AudioKbps = m.HasAudio ? 128 : 0 };
             p.VideoKbps = (budget / m.Duration - p.AudioKbps * 1000) / 1000;
             if (m.HasAudio && p.VideoKbps < 300)
@@ -174,7 +187,7 @@ namespace ClipKnife.Core
             string best = null;
             long bestSize = 0;
             bool triedUp = false;
-            for (int pass = 1; pass <= 4 && kbps >= MinKbps; pass++)
+            for (int pass = 1; pass <= MaxPasses && kbps >= MinKbps; pass++)
             {
                 int s = AutoScale ? ScaleFor(kbps, Source, Codec) : 0;
                 string vf = "format=yuv420p";
@@ -189,10 +202,10 @@ namespace ClipKnife.Core
 
                 long size = new FileInfo(file).Length;
                 if (size <= MaxBytes && size > bestSize) { best = file; bestSize = size; result.ScaledHeight = s; }
-                double ratio = size / MaxBytes;
-                if (ratio > 1.0) kbps = kbps / ratio * 0.985;
-                else if (ratio < 0.93 && !triedUp && pass < 4) { triedUp = true; kbps = kbps * 0.985 / ratio; }
-                else break;
+                double next = NextBitrate(kbps, size, MaxBytes, triedUp, pass);
+                if (next <= 0) break;
+                if (size <= MaxBytes) triedUp = true;
+                kbps = next;
             }
             if (best == null) throw new UserError("err_too_small");
             return best;

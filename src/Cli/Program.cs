@@ -53,10 +53,10 @@ namespace ClipKnife.Cli
 
         static int Main(string[] argv)
         {
-            try { Console.OutputEncoding = new UTF8Encoding(false); } catch (Exception) { }
+            try { Console.OutputEncoding = new UTF8Encoding(false); } catch (Exception logged) { Log.Error("Program#1", logged); }
             string appDir = AppDomain.CurrentDomain.BaseDirectory;
             var settings = Settings.Load(appDir);
-            Strings.Language = Strings.Valid(settings.Get("language", Strings.Detect(CultureInfo.CurrentUICulture.Name)));
+            Strings.Language = Strings.Valid((settings.Language ?? Strings.Detect(CultureInfo.CurrentUICulture.Name)));
             var ctx = new JobContext();
             Console.CancelKeyPress += (s, e) => { e.Cancel = true; ctx.Cancel(); };
             try
@@ -194,7 +194,7 @@ namespace ClipKnife.Cli
             var job = spec.Build(path => JobSpec.Probe(ff, path));
             job.FFmpeg = ff.FFmpeg;
             job.Enc = new Encoders { SoftwareForTests = args.Software };
-            if (!args.Software) job.Enc.Detect(ff.FFmpeg, args.Encoder ?? settings.Get("encoder", "auto"));
+            if (!args.Software) job.Enc.Detect(ff.FFmpeg, args.Encoder ?? settings.Encoder);
             string output = args.Output;
             if (output == null) output = Naming.Unique(spec.Inputs[0], job.Suffix, job.SuggestedExtension, null);
             else if (!Path.HasExtension(output)) output += job.SuggestedExtension;

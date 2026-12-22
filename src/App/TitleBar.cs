@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using ClipKnife.Core;
 
 namespace ClipKnife.App
 {
@@ -32,7 +33,7 @@ namespace ClipKnife.App
                 DwmSetWindowAttribute(handle, 36, ref foreground, 4);
                 DwmSetWindowAttribute(handle, 34, ref border, 4);
             }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("TitleBar#1", logged); }
         }
 
         static System.Windows.Media.Color Color(string key, Window window)

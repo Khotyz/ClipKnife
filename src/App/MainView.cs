@@ -44,7 +44,7 @@ namespace ClipKnife.App
             using (var s = Resource("MainWindow.xaml")) Window = (Window)XamlReader.Load(s);
             TitleBar.Apply(Window);
             settings = Settings.Load(appDir);
-            ff = FFmpegSetup.Locate(appDir);
+            ff = FFmpegSetup.Locate(appDir, settings.FFmpegPath);
             history = new History(settings.Folder);
             presets = new Presets(settings.Folder);
 
@@ -56,7 +56,7 @@ namespace ClipKnife.App
                 Window.Icon = bmp;
             }
 
-            Strings.Language = Strings.Valid(settings.Get("language", Strings.Detect(CultureInfo.CurrentUICulture.Name)));
+            Strings.Language = Strings.Valid((settings.Language ?? Strings.Detect(CultureInfo.CurrentUICulture.Name)));
             var languageBox = E<ComboBox>("LangBox");
             foreach (var l in Strings.Languages) languageBox.Items.Add(new ComboBoxItem { Content = l[1], Tag = l[0] });
             for (int i = 0; i < languageBox.Items.Count; i++)
@@ -65,7 +65,7 @@ namespace ClipKnife.App
             ApplyTheme();
             Wire();
             ApplyLanguage();
-            string first = launch.Tool ?? settings.Get("tool", "Compress");
+            string first = launch.Tool ?? settings.Tool;
             SelectTool(Array.IndexOf(Tools, first) >= 0 ? first : "Compress");
             pending = launch.Files.ToArray();
             Status("st_ready");
@@ -73,6 +73,7 @@ namespace ClipKnife.App
             Window.ContentRendered += (s, e) =>
             {
                 RefreshFFmpeg();
+                Updater.Confirm(ExePath);
                 CheckForUpdate();
                 if (!ff.Found) DownloadFFmpeg();
                 else LoadPending();
@@ -110,6 +111,7 @@ namespace ClipKnife.App
             Click("Stop", () => { if (running != null) running.Cancel(); });
             Click("Reveal", () => { if (File.Exists(lastOutput)) Process.Start("explorer.exe", "/select,\"" + lastOutput + "\""); });
             Click("FfDownload", () => DownloadFFmpeg());
+            Click("ShowLog", Log.Open);
             Click("OpenStudio", OpenStudio);
             Click("UpdateButton", ApplyUpdate);
 
@@ -198,8 +200,8 @@ namespace ClipKnife.App
                 var box = Window.FindName(n) as TextBox;
                 settings.Set(n, box != null ? box.Text : (On(n) ? "1" : "0"));
             }
-            settings.Set("language", Strings.Language);
-            settings.Set("tool", tool);
+            settings.Language = Strings.Language;
+            settings.Tool = tool;
             settings.Save();
         }
 
@@ -207,7 +209,7 @@ namespace ClipKnife.App
         {
             object light = null;
             try { light = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 0); }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("MainView#1", logged); }
             if (!(light is int) || (int)light == 0) return;
             string[,] colors = { { "Bg", "#F5F5F7" }, { "Side", "#EAEAEE" }, { "Text", "#1A1A1A" }, { "Sub", "#A0000000" },
                 { "CardBg", "#FFFFFF" }, { "Panel", "#FFFFFF" }, { "Line", "#22000000" }, { "Ctl", "#0A000000" }, { "Hover", "#14000000" } };
@@ -280,21 +282,42 @@ namespace ClipKnife.App
 
         void RefreshFFmpeg()
         {
-            ff = FFmpegSetup.Locate(appDir);
+            ff = FFmpegSetup.Locate(appDir, settings.FFmpegPath);
             gpu.Clear();
             ShowFFmpegState();
             if (!ff.Found) return;
             string exe = ff.FFmpeg;
             Task.Factory.StartNew(() =>
             {
-                try { encoders.Detect(exe, settings.Get("encoder", "auto")); }
-                catch (Exception) { encoders.Fill(new Dictionary<Codec, Dictionary<Vendor, string>>()); encoders.Select("auto"); }
+                try { DetectEncoders(exe); }
+                catch (Exception e)
+                {
+                    Log.Error("RefreshFFmpeg", e);
+                    encoders.Fill(new Dictionary<Codec, Dictionary<Vendor, string>>());
+                    encoders.Select("auto");
+                }
                 Post(() =>
                 {
                     ApplyEncoders();
                     OfferDriver();
                 });
             });
+        }
+
+        void DetectEncoders(string exe)
+        {
+            string preference = settings.Encoder;
+            string key = EncoderCache.Key(exe, preference);
+            Dictionary<Codec, Dictionary<Vendor, string>> cached;
+            if (settings.EncoderCacheKey == key && EncoderCache.Fresh(settings.EncoderCacheStamp, DateTime.UtcNow) && EncoderCache.TryParse(settings.EncoderCacheData, out cached))
+            {
+                encoders.Fill(cached);
+                encoders.Select(preference);
+                return;
+            }
+            encoders.Detect(exe, preference);
+            settings.SetEncoderCache(key, EncoderCache.Serialize(encoders.Matrix), DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture));
+            settings.Save();
         }
 
         void ApplyEncoders()
@@ -349,8 +372,8 @@ namespace ClipKnife.App
                 popup.IsOpen = true;
             });
             var auto = E<CheckBox>("AutoUpdateBox");
-            auto.IsChecked = settings.Get("auto_update", "1") == "1";
-            auto.Click += (s, e) => { settings.Set("auto_update", auto.IsChecked == true ? "1" : "0"); settings.Save(); };
+            auto.IsChecked = settings.AutoUpdate;
+            auto.Click += (s, e) => { settings.AutoUpdate = auto.IsChecked == true; settings.Save(); };
             Click("ShellUpdate", () => { CloseSettings(); InstallModernMenu(); });
         }
 
@@ -362,7 +385,7 @@ namespace ClipKnife.App
             fillingEncoders = true;
             box.Items.Clear();
             foreach (var p in Encoders.Preferences) box.Items.Add(T_("enc_" + p));
-            string current = settings.Get("encoder", "auto");
+            string current = settings.Encoder;
             box.SelectedIndex = Math.Max(0, Array.IndexOf(Encoders.Preferences, current));
             fillingEncoders = false;
         }
@@ -373,7 +396,7 @@ namespace ClipKnife.App
             {
                 int i = E<ComboBox>("EncoderBox").SelectedIndex;
                 if (fillingEncoders || i < 0) return;
-                settings.Set("encoder", Encoders.Preferences[i]);
+                settings.Encoder = Encoders.Preferences[i];
                 settings.Save();
                 if (!encoders.Detected) return;
                 encoders.Select(Encoders.Preferences[i]);
@@ -387,10 +410,10 @@ namespace ClipKnife.App
         void OfferDriver()
         {
             if (gpu[Codec.H264] || gpu[Codec.Hevc] || gpu[Codec.Av1] || running != null) return;
-            if (settings.Get("driver_prompt", "1") != "1") return;
+            if (!settings.DriverPrompt) return;
             bool nvidia = File.Exists(Path.Combine(Environment.SystemDirectory, "nvEncodeAPI64.dll"));
             if (Ask(T_("drv_ask"))) Process.Start(nvidia ? NvidiaPage : AmdPage);
-            else { settings.Set("driver_prompt", "0"); settings.Save(); }
+            else { settings.DriverPrompt = false; settings.Save(); }
         }
 
         bool EnsureFFmpeg()
@@ -402,10 +425,30 @@ namespace ClipKnife.App
 
         void DownloadFFmpeg()
         {
-            if (running != null) return;
+            if (running != null || asking) return;
+            int choice = Choose(T_("ff_consent", FFmpegSetup.DownloadMegabytes), T_("ff_install", FFmpegSetup.DownloadMegabytes), T_("ff_browse"), T_("ff_path"), T_("cancel"));
+            if (choice == 1) { UseFFmpegFrom(PickFFmpegFolder()); return; }
+            if (choice == 2) { var found = FFmpegSetup.LocateOnPath(); UseFFmpegFrom(found.Found ? Path.GetDirectoryName(found.FFmpeg) : null); return; }
+            if (choice != 0) return;
             RunInBackground(ctx => FFmpegSetup.Download(appDir, ctx), () => { Status("ff_done"); RefreshFFmpeg(); LoadPending(); UpdateThumbnails(); });
         }
 
+
+        string PickFFmpegFolder()
+        {
+            var d = new OpenFileDialog { Filter = "ffmpeg.exe|ffmpeg.exe", Title = "ffmpeg.exe" };
+            return Modal(() => d.ShowDialog(Window) == true ? Path.GetDirectoryName(d.FileName) : null);
+        }
+
+        void UseFFmpegFrom(string folder)
+        {
+            if (folder == null) { Fail("ff_not_found"); return; }
+            if (!FFmpegSetup.InFolder(folder).Found) { Fail("ff_bad_folder"); return; }
+            settings.FFmpegPath = folder;
+            settings.Save();
+            RefreshFFmpeg();
+            LoadPending();
+        }
 
         string[] PickFiles(bool many)
         {
@@ -668,12 +711,19 @@ namespace ClipKnife.App
         }
 
 
+        const double ShellDialogHeight = 320, ShellDialogHeightWindows11 = 480;
+        // Typing in the crop boxes redraws a full frame, so wait for the user to pause; the trim preview needs a shorter pause while scrubbing.
+        const int CropDebounceMs = 250, TrimPreviewDebounceMs = 70, TrimSettleMs = 350, TrimSeekThrottleMs = 120, TrimSeekSettleMs = 500, TrimClockMs = 40, IdleRetrySeconds = 3;
+        // A frame requested exactly at the end of a file often does not exist, so previews stay slightly before it.
+        // The built-in Windows player cannot scrub files this heavy; they get a light preview copy instead.
+        const long MaxDirectPlayBytes = 300L * 1024 * 1024, MaxDirectPlayBitRate = 16000000;
+        const double SnapshotEndFactor = 0.98;
+
         static string ExePath { get { return Assembly.GetExecutingAssembly().Location; } }
 
         void CheckForUpdate()
         {
-            try { File.Delete(ExePath + ".old"); } catch (Exception) { }
-            if (settings.Get("auto_update", "1") != "1") return;
+            if (!settings.AutoUpdate) return;
             Task.Factory.StartNew(() =>
             {
                 try
@@ -688,13 +738,13 @@ namespace ClipKnife.App
                         OfferUpdate();
                     });
                 }
-                catch (Exception) { }
+                catch (Exception logged) { Log.Error("MainView#3", logged); }
             });
         }
 
         void OfferUpdate()
         {
-            if (settings.Get("skipped_update", "") == update.Version.ToString()) return;
+            if (settings.SkippedUpdate == update.Version.ToString()) return;
             WhenIdle(ApplyUpdate);
         }
 
@@ -702,7 +752,7 @@ namespace ClipKnife.App
         {
             if (running != null || asking || (studio != null && studio.Exporting))
             {
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(IdleRetrySeconds) };
                 timer.Tick += (s, e) => { timer.Stop(); WhenIdle(action); };
                 timer.Start();
                 return;
@@ -715,7 +765,7 @@ namespace ClipKnife.App
             if (running != null || update == null || (studio != null && studio.Exporting)) return;
             if (!Ask(T_("upd_ask", update.Version, BuildInfo.Version)))
             {
-                settings.Set("skipped_update", update.Version.ToString());
+                settings.SkippedUpdate = update.Version.ToString();
                 settings.Save();
                 return;
             }
@@ -796,7 +846,10 @@ namespace ClipKnife.App
             var known = error as UserError;
             string text = known != null ? T_(known.Message) : T_("err_generic");
             string detail = known != null ? known.Detail : error.Message;
-            if (detail.Length > 1500) detail = detail.Substring(detail.Length - 1500);
+            Log.Warn("Job failed: " + detail);
+            detail = ErrorReport.Summary(detail);
+            string hint = ErrorReport.Hint(detail);
+            if (hint != null) text += "\n\n" + T_(hint);
             return detail.Length > 0 ? text + "\n\n" + detail : text;
         }
 
@@ -808,7 +861,7 @@ namespace ClipKnife.App
             {
                 var job = Vertical();
                 job.FFmpeg = ff.FFmpeg;
-                double at = source.Duration * E<Slider>("VtPos").Value / 100 * 0.98;
+                double at = source.Duration * E<Slider>("VtPos").Value / 100 * SnapshotEndFactor;
                 string png = Path.Combine(Path.GetTempPath(), "clipknife_" + Guid.NewGuid().ToString("N") + ".png");
                 Status("st_preview");
                 RunInBackground(ctx => job.Snapshot(at, png), () =>
@@ -857,7 +910,7 @@ namespace ClipKnife.App
                     if (cancelled) Status("st_cancelled");
                     else Fail(known != null ? known.Message : "err_generic");
                     if (failed != null) failed(error, cancelled);
-                    if (!cancelled && !quiet) Show(Describe(error), MessageBoxImage.Error);
+                    if (!cancelled && !quiet) ShowError(error);
                 });
             }, TaskCreationOptions.LongRunning);
         }

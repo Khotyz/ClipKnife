@@ -1,6 +1,6 @@
 """End-to-end test of the caption studio: import SRT, try every preset, trim and export.
 Needs Mono, FFmpeg and Playwright for Python.  Usage: python3 tests/studio_test.py [screenshot_dir]"""
-import glob, json, os, subprocess, sys, tempfile
+import glob, http.client, json, os, subprocess, sys, tempfile, urllib.parse
 from playwright.sync_api import sync_playwright
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,9 +21,18 @@ try:
     url = host.stdout.readline().strip()
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        page = browser.new_page(viewport={'width': 1360, 'height': 860})
+        strict = browser.new_page()
+        violations = []
+        strict.on('console', lambda m: violations.append(m.text) if 'Content Security Policy' in m.text or 'Refused to' in m.text else None)
+        strict.goto(url)
+        strict.wait_for_timeout(2500)
+        assert not violations, violations
+        assert strict.evaluate('typeof info') == 'object' and strict.evaluate('document.getElementById("name").textContent.length > 0')
+        strict.close()
+        page = browser.new_page(viewport={'width': 1360, 'height': 860}, bypass_csp=True)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.goto(url)
         page.wait_for_function('typeof info === "object" && video.readyState >= 2 && document.getElementById("file").onchange !== null')
         page.set_input_files('#file', srt)
@@ -227,6 +236,37 @@ try:
         page.evaluate('document.querySelectorAll("*").forEach(e => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.children.length === 0 && /^Saved:/.test(e.textContent)) e.textContent = ""; })')
         page.wait_for_timeout(300)
         page.screenshot(path=os.path.join(shots, 'readme_studio.png'))
+        page.evaluate('document.activeElement && document.activeElement.blur(); selected = null')
+        page.evaluate('cues[0].text = "undo base"; changed()')
+        page.wait_for_timeout(900)
+        page.evaluate('cues[0].text = "undo edited"; changed()')
+        page.keyboard.press('Control+z')
+        assert page.evaluate('cues[0].text') == 'undo base', page.evaluate('cues[0].text')
+        page.keyboard.press('Control+Shift+z')
+        assert page.evaluate('cues[0].text') == 'undo edited'
+        page.keyboard.press('Control+z')
+        page.keyboard.press('Control+y')
+        assert page.evaluate('cues[0].text') == 'undo edited'
+        assert page.evaluate('undoStack.length >= 1')
+
+        parts = urllib.parse.urlparse(url)
+        token = urllib.parse.parse_qs(parts.query)['t'][0]
+        def get(path, headers=None):
+            c = http.client.HTTPConnection('127.0.0.1', parts.port, timeout=10)
+            c.request('GET', path, headers=headers or {})
+            r = c.getresponse()
+            body = r.read()
+            return r.status, r, body
+        assert parts.hostname == '127.0.0.1'
+        code, r, _ = get('/api/state?t=' + token)
+        assert code == 200 and 'Access-Control-Allow-Origin' not in dict(r.getheaders()), code
+        assert "default-src 'none'" in r.getheader('Content-Security-Policy') and r.getheader('X-Content-Type-Options') == 'nosniff'
+        assert get('/api/state')[0] == 403 and get('/api/state?t=' + token[:-1] + 'x')[0] == 403 and get('/api/state?t=')[0] == 403
+        assert get('/api/state?t=' + token, {'Host': 'localhost:%d' % parts.port})[0] in (400, 403)
+        assert get('/api/state?t=' + token, {'Host': 'evil.example'})[0] in (400, 403)
+        assert get('/api/state?t=' + token, {'Origin': 'http://evil.example'})[0] == 403
+        assert get('/api/state?t=' + token, {'Origin': 'http://127.0.0.1:%d' % parts.port})[0] == 200
+        assert get('/', {'Host': 'evil.example:%d' % parts.port})[0] in (400, 403)
         assert not errors, errors
         browser.close()
     print('STUDIO TEST PASSED', shots)

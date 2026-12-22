@@ -13,7 +13,7 @@ namespace ClipKnife.Core
             {
                 if (File.Exists(file)) return new JavaScriptSerializer().Deserialize<T>(File.ReadAllText(file, Encoding.UTF8)) ?? new T();
             }
-            catch (Exception) { }
+            catch (Exception logged) { Log.Error("JsonFile#1", logged); }
             return new T();
         }
 

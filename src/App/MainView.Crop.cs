@@ -68,7 +68,7 @@ namespace ClipKnife.App
                 };
             }
 
-            cropDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            cropDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(CropDebounceMs) };
             cropDelay.Tick += (s, e) => { cropDelay.Stop(); LoadCropFrame(); };
             E<Slider>("CrPos").ValueChanged += (s, e) => { cropDelay.Stop(); cropDelay.Start(); };
         }
@@ -123,11 +123,13 @@ namespace ClipKnife.App
             cropWriting = false;
         }
 
+        bool TryNumber(string box, out int value) { return int.TryParse(Txt(box), out value); }
+
         bool TypedCrop(out CropBox box)
         {
-            int x, y, w, h;
-            bool ok = int.TryParse(Txt("CrX"), out x) & int.TryParse(Txt("CrY"), out y) & int.TryParse(Txt("CrW"), out w) & int.TryParse(Txt("CrH"), out h);
-            box = new CropBox(x, y, w, h);
+            int x = 0, y = 0, w = 0, h = 0;
+            bool ok = TryNumber("CrX", out x) && TryNumber("CrY", out y) && TryNumber("CrW", out w) && TryNumber("CrH", out h);
+            box = ok ? new CropBox(x, y, w, h) : new CropBox();
             return ok;
         }
 
@@ -162,13 +164,13 @@ namespace ClipKnife.App
             cropFrame = source.Path;
             int generation = ++cropGeneration;
             string exe = ff.FFmpeg, input = source.Path;
-            double at = source.Duration * E<Slider>("CrPos").Value / 100 * 0.98;
+            double at = source.Duration * E<Slider>("CrPos").Value / 100 * SnapshotEndFactor;
             string png = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "clipknife_crop_" + Guid.NewGuid().ToString("N") + ".png");
             Task.Factory.StartNew(() =>
             {
                 bool made = false;
-                try { made = Thumbnails.Render(exe, input, at, png, 1280); }
-                catch (Exception) { }
+                try { made = Thumbnails.Render(exe, input, at, png, 1280, true); }
+                catch (Exception logged) { Log.Error("MainView.Crop#1", logged); }
                 Post(() =>
                 {
                     try
@@ -178,11 +180,11 @@ namespace ClipKnife.App
                         bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.UriSource = new Uri(png); bmp.EndInit();
                         E<Image>("CrImage").Source = bmp;
                     }
-                    catch (Exception) { }
+                    catch (Exception logged) { Log.Error("MainView.Crop#2", logged); }
                     finally
                     {
                         try { File.Delete(png); }
-                        catch (Exception) { }
+                        catch (Exception logged) { Log.Error("MainView.Crop#3", logged); }
                     }
                 });
             });
