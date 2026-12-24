@@ -1,0 +1,88 @@
+name: Bug report
+description: Something is broken or behaves unexpectedly
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please search the [existing issues](https://github.com/Khotyz/ClipKnife/issues) first.
+        For security problems, use the [private advisory form](https://github.com/Khotyz/ClipKnife/security/advisories/new) instead.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Trim tool
+        2. Load a video
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Where did it happen?
+      options:
+        - Compress
+        - Trim
+        - Crop
+        - Convert
+        - Caption studio
+        - Windows 11 menu
+        - Installer or updater
+        - Command line
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ClipKnife version
+      description: Shown in Settings.
+      placeholder: "1.2.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Portable executable
+        - Installer
+        - Microsoft Store
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 23H2
+  - type: input
+    id: encoder
+    attributes:
+      label: Encoder and graphics card
+      placeholder: NVIDIA NVENC, RTX 3060
+  - type: textarea
+    id: video
+    attributes:
+      label: Video details
+      description: Resolution, frame rate, size and codec, if the problem involves a specific file.
+      placeholder: 1920x1080, 60 fps, 1.2 GB, H.264
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log or error output
+      description: Use **Show log** in Settings. Review it first and remove anything private.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Screenshots or screen recordings help a lot.

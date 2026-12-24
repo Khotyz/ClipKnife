@@ -13,6 +13,13 @@ using System.Web.Script.Serialization;
 
 namespace ClipKnife.Core
 {
+    public class CutRequest
+    {
+        public double start { get; set; }
+        public double end { get; set; }
+        public double fps { get; set; }
+    }
+
     public class ExportRequest
     {
         public double start { get; set; }
@@ -32,6 +39,24 @@ namespace ClipKnife.Core
         public int blur { get; set; }
         public string codec { get; set; }
         public int qp { get; set; }
+        public bool normalize { get; set; }
+        public bool denoise { get; set; }
+        public int[][] cuts { get; set; }
+
+        public bool Cutting { get { return cuts != null && cuts.Length > 0; } }
+
+        public double Seconds
+        {
+            get
+            {
+                if (!Cutting) return end - start;
+                long frames = 0;
+                foreach (var c in cuts) frames += c[1];
+                return frames / fps;
+            }
+        }
+
+        static string P(double v) { return v.ToString("0.######", CultureInfo.InvariantCulture); }
 
         public static Codec CodecOf(string value)
         {
@@ -47,19 +72,76 @@ namespace ClipKnife.Core
                 In(ow, 64, 7680) && In(oh, 64, 7680) && ow % 2 == 0 && oh % 2 == 0 &&
                 In(fw, 16, 16000) && In(fh, 16, 16000) && In(x, -16000, 16000) && In(y, -16000, 16000) &&
                 In(blur, 0, 60) && In(qp, 14, 40) && (codec == "h264" || codec == "hevc" || codec == "av1");
+            if (ok && Cutting)
+            {
+                int last = 0, limit = (int)Math.Ceiling(m.Duration * fps) + 1;
+                ok = cuts.Length <= 200;
+                foreach (var c in cuts)
+                {
+                    if (!ok) break;
+                    ok = c != null && c.Length == 2 && c[0] >= last && c[1] >= 1 && c[0] + c[1] <= limit;
+                    if (ok) last = c[0] + c[1];
+                }
+            }
             if (!ok) throw new UserError("err_number");
         }
 
-        public string Filter()
+        public List<string> AudioFilters()
+        {
+            var list = new List<string>();
+            if (denoise) list.Add(Silence.Denoise);
+            if (normalize) list.Add(Silence.Loudnorm);
+            return list;
+        }
+
+        string CutGraph(bool withAudio)
+        {
+            int n = cuts.Length;
+            var sb = new StringBuilder();
+            sb.Append("[0:V:0]fps=").Append(Fmt.N(fps));
+            if (n > 1)
+            {
+                sb.Append(",split=").Append(n);
+                for (int i = 0; i < n; i++) sb.Append("[s").Append(i).Append("]");
+                sb.Append(";");
+            }
+            else sb.Append(",");
+            var join = new StringBuilder();
+            for (int i = 0; i < n; i++)
+            {
+                if (n > 1) sb.Append("[s").Append(i).Append("]");
+                sb.Append("trim=start_frame=").Append(cuts[i][0]).Append(":end_frame=").Append(cuts[i][0] + cuts[i][1]).Append(",setpts=PTS-STARTPTS");
+                sb.Append(n > 1 ? "[v" + i + "];" : "[cv];");
+                join.Append("[v").Append(i).Append("]");
+            }
+            if (n > 1) sb.Append(join).Append("concat=n=").Append(n).Append(":v=1:a=0[cv];");
+            if (withAudio)
+            {
+                var ajoin = new StringBuilder();
+                for (int i = 0; i < n; i++)
+                {
+                    sb.Append("[0:a:0]atrim=start=").Append(P(cuts[i][0] / fps)).Append(":duration=").Append(P(cuts[i][1] / fps)).Append(",asetpts=PTS-STARTPTS");
+                    sb.Append(n > 1 ? "[a" + i + "];" : "[ca];");
+                    ajoin.Append("[a").Append(i).Append("]");
+                }
+                if (n > 1) sb.Append(ajoin).Append("concat=n=").Append(n).Append(":v=0:a=1[ca];");
+                var chain = AudioFilters();
+                sb.Append("[ca]").Append(chain.Count > 0 ? string.Join(",", chain.ToArray()) : "anull").Append("[ao];");
+            }
+            return sb.ToString();
+        }
+
+        public string Filter(bool withAudio)
         {
             var c = CultureInfo.InvariantCulture;
+            string head = Cutting ? CutGraph(withAudio) + "[cv]" : "[0:V:0]fps=" + Fmt.N(fps) + ",";
             string bg = blurBackground
                 ? string.Format(c, "scale={0}:{1}:force_original_aspect_ratio=increase,crop={0}:{1},gblur=sigma={2}", ow, oh, blur)
                 : string.Format(c, "scale={0}:{1},drawbox=c=black:t=fill", ow, oh);
             return string.Format(c,
-                "[0:V:0]fps={0},crop={1}:{2}:{3}:{4}:exact=1,setsar=1,split[a][b];[a]{5}[bg];[b]scale={6}:{7}:flags=lanczos[fg];" +
+                "{10}crop={1}:{2}:{3}:{4}:exact=1,setsar=1,split[a][b];[a]{5}[bg];[b]scale={6}:{7}:flags=lanczos[fg];" +
                 "[bg][fg]overlay={8}:{9}[base];[base][1:v]overlay=0:0:eof_action=pass,format=yuv420p,setsar=1[v]",
-                Fmt.N(fps), cw, ch, cx, cy, bg, fw, fh, x, y);
+                Fmt.N(fps), cw, ch, cx, cy, bg, fw, fh, x, y, head);
         }
     }
 
@@ -111,6 +193,7 @@ namespace ClipKnife.Core
         Task<string> exportErrors;
 
         public string Language = "en";
+        public string Theme = "system";
         public string FFprobe;
         public Func<IEnumerable<string>> InstalledFonts = () => new string[0];
         public FontCatalog Fonts { get { return fonts; } }
@@ -165,14 +248,18 @@ namespace ClipKnife.Core
                 else if (!LocalGuard.TokenMatches(c.Request.QueryString["t"], token)) c.Response.StatusCode = 403;
                 else if (path == "/media") SendFile(c, proxy ?? video.Path);
                 else if (path == "/api/state") Reply(c, State());
+                else if (path == "/api/proxy/status") Reply(c, ProxyStatus());
                 else if (path == "/api/fonts" && c.Request.HttpMethod == "GET") Reply(c, FontList());
                 else if (path.StartsWith("/fonts/") && c.Request.HttpMethod == "GET") SendFont(c, path.Substring(7));
                 else if (c.Request.HttpMethod != "POST") c.Response.StatusCode = 405;
-                else if (path == "/api/proxy") { MakeProxy(); Reply(c, new { ok = true }); }
+                else if (path == "/api/proxy") { StartProxy(); Reply(c, ProxyStatus()); }
+                else if (path == "/api/log") { string text = Body(c); Log.Warn("Studio page: " + (text.Length > LogLineLimit ? text.Substring(0, LogLineLimit) : text)); Reply(c, new { ok = true }); }
+                else if (path == "/api/proxy/cancel") { var job = proxyJob; if (job != null) job.Cancel(); Reply(c, ProxyStatus()); }
                 else if (path == "/api/project") { SaveProject(Body(c)); Reply(c, new { ok = true }); }
                 else if (path == "/api/fonts/refresh") Reply(c, FontRefresh());
                 else if (path == "/api/fonts/get") Reply(c, FontReply(fonts.Download(json.Deserialize<Dictionary<string, string>>(Body(c))["family"])));
                 else if (path == "/api/fonts/upload") Reply(c, FontReply(fonts.Save(c.Request.QueryString["name"], ReadAll(c.Request.InputStream))));
+                else if (path == "/api/silence") Reply(c, FindCuts(json.Deserialize<CutRequest>(Body(c))));
                 else if (path == "/api/export/start") { Reply(c, new { output = StartExport(json.Deserialize<ExportRequest>(Body(c))) }); }
                 else if (path == "/api/export/frame") { Frame(c.Request.InputStream); Reply(c, new { ok = true }); }
                 else if (path == "/api/export/finish") Reply(c, Finish());
@@ -275,7 +362,9 @@ namespace ClipKnife.Core
             {
                 codecs,
                 language = Language,
+                theme = Theme,
                 name = Path.GetFileName(video.Path),
+                bytes = video.Bytes,
                 duration = video.Duration, width = video.Width, height = video.Height, fps = video.Fps,
                 srt = File.Exists(srt) ? ReadSubtitles(srt) : null,
                 project = File.Exists(ProjectPath) ? File.ReadAllText(ProjectPath, Encoding.UTF8) : null
@@ -321,19 +410,64 @@ namespace ClipKnife.Core
             }
         }
 
-        void MakeProxy()
+        const int StudioProxyHeight = 720, LogLineLimit = 600, SilenceTimeoutMs = 900000;
+        string proxyState = "none", proxyError = "";
+        volatile int proxyPercent;
+        JobContext proxyJob;
+
+        object ProxyStatus() { var job = proxyJob; return new { state = proxyState, percent = proxyPercent, error = proxyError, left = job == null ? "" : job.TimeLeft ?? "" }; }
+
+        void StartProxy()
         {
             lock (gate)
             {
-                if (proxy != null) return;
+                if (proxyState == "building" || proxyState == "ready") return;
+                proxyState = "building";
+                proxyPercent = 0;
+                proxyError = "";
+                var job = proxyJob = new JobContext { LowPriority = true };
+                job.Progress = (pct, label) => proxyPercent = (int)Math.Min(99, pct);
                 string file = Path.Combine(Path.GetTempPath(), "clipknife_proxy_" + token + ".mp4");
-                var a = new List<string> { "-i", video.Path, "-map", "0:V:0", "-map", "0:a:0?", "-vf", "scale='min(960,iw)':-2,format=yuv420p" };
-                a.AddRange(encoders.Quality(Codec.H264, 28));
-                a.AddRange(new[] { "-c:a", "aac", "-movflags", "+faststart", file });
-                var r = Proc.Encode(ffmpeg, a, video.Duration, "", new JobContext());
-                if (r.Code != 0) throw new UserError("err_ffmpeg", r.Error);
-                proxy = file;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    string state = "failed", error = "";
+                    try
+                    {
+                        if (PreviewProxy.Build(ffmpeg, video.Path, file, StudioProxyHeight, video.Duration, job)) state = "ready";
+                        else error = "The preview copy could not be created";
+                    }
+                    catch (OperationCanceledException) { state = "none"; }
+                    catch (Exception e) { Log.Error("Studio.Proxy", e); error = e.Message; }
+                    lock (gate)
+                    {
+                        if (state == "ready") { proxy = file; proxyPercent = 100; }
+                        proxyState = state;
+                        proxyError = error;
+                    }
+                });
             }
+        }
+
+        object FindCuts(CutRequest q)
+        {
+            if (!(q.start >= 0 && q.end > q.start + 0.05 && q.end <= video.Duration + 0.5 && q.fps >= 1 && q.fps <= 60)) throw new UserError("err_number");
+            if (!video.HasAudio) throw new UserError("err_no_audio");
+            double length = q.end - q.start;
+            var a = new List<string> { "-hide_banner", "-nostdin", "-ss", Fmt.N(q.start), "-t", Fmt.N(length), "-i", video.Path, "-map", "0:a:0", "-af", Silence.DetectFilter, "-f", "null", "-" };
+            var r = Proc.Run(ffmpeg, a, SilenceTimeoutMs);
+            if (r.Code != 0)
+            {
+                Log.Warn("Silence detection failed: " + r.Error);
+                throw new UserError("err_ffmpeg", r.Error.Trim());
+            }
+            var found = Silence.Parse(r.Error, length);
+            foreach (var f in found) { f[0] += q.start; f[1] += q.start; }
+            var keep = Silence.Keep(found, q.end);
+            var cuts = Silence.Cuts(keep, q.start, q.end, q.fps);
+            if (cuts.Count == 0) throw new UserError("err_all_silent");
+            long frames = 0;
+            foreach (var c in cuts) frames += c[1];
+            return new { cuts, seconds = frames / q.fps };
         }
 
         string StartExport(ExportRequest q)
@@ -346,14 +480,23 @@ namespace ClipKnife.Core
                 output = Path.Combine(dir, name + ".mp4");
                 for (int i = 2; File.Exists(output); i++) output = Path.Combine(dir, name + "_" + i + ".mp4");
                 temp = Path.Combine(dir, ".clipknife_" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".mp4");
-                var a = new List<string> { "-hide_banner", "-loglevel", "error", "-nostats", "-y",
-                    "-ss", Fmt.N(q.start), "-i", video.Path,
-                    "-f", "image2pipe", "-framerate", Fmt.N(q.fps), "-c:v", "png", "-i", "pipe:0",
-                    "-filter_complex", q.Filter(), "-map", "[v]", "-map", "0:a:0?" };
+                bool audio = video.HasAudio, cutting = q.Cutting;
+                var a = new List<string> { "-hide_banner", "-loglevel", "error", "-nostats", "-y" };
+                if (!cutting) a.AddRange(new[] { "-ss", Fmt.N(q.start) });
+                a.AddRange(new[] { "-i", video.Path, "-f", "image2pipe", "-framerate", Fmt.N(q.fps), "-c:v", "png", "-i", "pipe:0",
+                    "-filter_complex", q.Filter(audio), "-map", "[v]" });
+                var filters = q.AudioFilters();
+                if (cutting) { if (audio) a.AddRange(new[] { "-map", "[ao]" }); }
+                else
+                {
+                    a.AddRange(new[] { "-map", "0:a:0?" });
+                    if (filters.Count > 0) a.AddRange(new[] { "-af", string.Join(",", filters.ToArray()) });
+                }
+                if (filters.Count > 0) a.AddRange(new[] { "-ar", "48000" });
                 var codec = ExportRequest.CodecOf(q.codec);
                 if (!encoders.Usable(codec)) throw new UserError("err_encoder");
                 a.AddRange(encoders.Quality(codec, q.qp));
-                a.AddRange(new[] { "-c:a", "aac", "-b:a", "192k", "-t", Fmt.N(q.end - q.start), "-movflags", "+faststart", temp });
+                a.AddRange(new[] { "-c:a", "aac", "-b:a", "192k", "-t", Fmt.N(q.Seconds), "-movflags", "+faststart", temp });
                 export = Proc.Start(ffmpeg, a, true);
                 export.StandardOutput.ReadToEndAsync();
                 exportErrors = export.StandardError.ReadToEndAsync();

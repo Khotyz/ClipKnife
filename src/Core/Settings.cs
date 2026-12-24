@@ -71,10 +71,17 @@ namespace ClipKnife.Core
 
         public string Tool { get { return Get("tool", "Compress"); } set { Set("tool", value); } }
         public string Language { get { return Get("language", null); } set { Set("language", value); } }
+        public static readonly string[] Themes = { "system", "light", "dark" };
+        public string Theme
+        {
+            get { string v = Get("theme", "system"); return Array.IndexOf(Themes, v) >= 0 ? v : "system"; }
+            set { Set("theme", Array.IndexOf(Themes, value) >= 0 ? value : "system"); }
+        }
         public string Encoder { get { return Get("encoder", "auto"); } set { Set("encoder", value); } }
         public string FFmpegPath { get { return Get("ffmpeg_path", ""); } set { Set("ffmpeg_path", value); } }
         public string SkippedUpdate { get { return Get("skipped_update", ""); } set { Set("skipped_update", value); } }
         public bool AutoUpdate { get { return Flag("auto_update", true); } set { SetFlag("auto_update", value); } }
+        public bool Notify { get { return Flag("notify", true); } set { SetFlag("notify", value); } }
         public bool DriverPrompt { get { return Flag("driver_prompt", true); } set { SetFlag("driver_prompt", value); } }
         public bool ShellMenu { get { return Flag("shell_menu", false); } set { SetFlag("shell_menu", value); } }
         public bool ShellWindows11 { get { return Flag("shell_win11", false); } set { SetFlag("shell_win11", value); } }

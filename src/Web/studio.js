@@ -15,6 +15,7 @@ const TEXT = {
     frame: 'Frame and crop', format: 'Format', original: 'Original', fit: 'Fit', fitBlur: 'Blurred background', fitBlack: 'Black bars', fitFill: 'Fill the frame',
     panX: 'Move horizontally', panY: 'Move vertically', crop: 'Manual edge crop (%)', left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom',
     export: 'Export', resolution: 'Output resolution', resAuto: 'Auto (1080p or source)', quality: 'Quality', high: 'High', mid: 'Balanced', low: 'Small file',
+normalize: 'Normalize loudness', denoise: 'Reduce background noise', cutSilence: 'Remove silent parts', analyzing: 'Looking for silence…', tip_s_normalize: 'Evens out the volume of the exported video', tip_s_denoise: 'Cleans steady noise such as hiss, fans and hum. Voices keep their quality', tip_s_cutSilence: 'Cuts every pause longer than half a second from the export. The captions stay in sync',
     exportBtn: 'Export video', cancel: 'Cancel', reveal: 'Show in folder',
     same: 'Global preset', free: 'free text', del: 'Delete', below: '+ Below',
     rendering: 'Rendering frame {0} of {1} ({2}%) — keep this window open', encoding: 'Finishing the file…',
@@ -24,7 +25,7 @@ const TEXT = {
     lost: 'Lost connection to ClipKnife. Is the app still open?',
     prevCue: 'Previous caption', nextCue: 'Next caption', frameBack: 'Previous frame', frameFwd: 'Next frame', speed: 'Speed', loop: 'Loop trim', mute: 'Mute', fullscreen: 'Fullscreen',
     captions: 'Captions', timing: 'Timing', colors: 'Colors', tab_style: 'Style', tab_font: 'Font', tab_frame: 'Frame', tab_export: 'Export',
-    keysTitle: 'Keyboard shortcuts', k_undo: 'Undo or redo', undone: 'Undone', redone: 'Redone', k_play: 'Play or pause', k_jump: 'Back or forward 5 seconds', k_frame: 'Previous or next frame', k_second: 'Back or forward 1 second',
+    keysTitle: 'Keyboard shortcuts', k_undo: 'Undo or redo', tip_theme: 'Theme', theme_system: 'Follow the system', theme_light: 'Light', theme_dark: 'Dark', heavyTitle: 'Large video: optimizing the preview', heavyBody: 'This file is heavy for a browser, so ClipKnife is making a lighter copy for smooth editing. You can keep working, and the export always uses your original file.', heavySkip: 'Keep the original', heavySkipTip: 'Stop making the lighter copy and keep using the original file', heavyReady: 'Smooth preview ready. The export still uses the original file.', heavyFail: 'Could not create the lighter preview.', undone: 'Undone', redone: 'Redone', k_play: 'Play or pause', k_jump: 'Back or forward 5 seconds', k_frame: 'Previous or next frame', k_second: 'Back or forward 1 second',
     k_cue: 'Previous or next caption', k_drag: 'Turn dragging on the video on or off', k_new: 'New caption at the current time', k_mute: 'Mute', k_full: 'Fullscreen', k_help: 'This list',
     tip_play: 'Play or pause · Space or K', tip_prevCue: 'Previous caption · [', tip_nextCue: 'Next caption · ]', tip_frameBack: 'Previous frame · Left arrow', tip_frameFwd: 'Next frame · Right arrow',
     tip_rate: 'Playback speed', tip_mute: 'Mute · M', tip_volume: 'Volume', tip_loop: 'Loop the trimmed part while playing', tip_full: 'Fullscreen · F', tip_seek: 'Drag to move through the video',
@@ -70,6 +71,7 @@ const TEXT = {
     frame: 'Quadro e crop', format: 'Formato', original: 'Original', fit: 'Encaixe', fitBlur: 'Fundo desfocado', fitBlack: 'Barras pretas', fitFill: 'Preencher o quadro',
     panX: 'Mover na horizontal', panY: 'Mover na vertical', crop: 'Crop manual das bordas (%)', left: 'Esquerda', right: 'Direita', top: 'Cima', bottom: 'Baixo',
     export: 'Exportar', resolution: 'Resolução de saída', resAuto: 'Auto (1080p ou original)', quality: 'Qualidade', high: 'Alta', mid: 'Equilibrada', low: 'Arquivo menor',
+normalize: 'Normalizar o volume', denoise: 'Reduzir ruído de fundo', cutSilence: 'Remover trechos em silêncio', analyzing: 'Procurando silêncio…', tip_s_normalize: 'Equaliza o volume do vídeo exportado', tip_s_denoise: 'Limpa ruídos constantes como chiado, ventoinhas e zumbido. As vozes mantêm a qualidade', tip_s_cutSilence: 'Corta da exportação toda pausa maior que meio segundo. As legendas continuam sincronizadas',
     exportBtn: 'Exportar vídeo', cancel: 'Cancelar', reveal: 'Mostrar na pasta',
     same: 'Preset geral', free: 'texto livre', del: 'Apagar', below: '+ Abaixo',
     rendering: 'Renderizando quadro {0} de {1} ({2}%) — mantenha esta janela aberta', encoding: 'Finalizando o arquivo…',
@@ -79,7 +81,7 @@ const TEXT = {
     lost: 'Sem conexão com o ClipKnife. O app ainda está aberto?',
     prevCue: 'Legenda anterior', nextCue: 'Próxima legenda', frameBack: 'Quadro anterior', frameFwd: 'Próximo quadro', speed: 'Velocidade', loop: 'Repetir o corte', mute: 'Mudo', fullscreen: 'Tela cheia',
     captions: 'Legendas', timing: 'Tempo', colors: 'Cores', tab_style: 'Estilo', tab_font: 'Fonte', tab_frame: 'Quadro', tab_export: 'Exportar',
-    keysTitle: 'Atalhos de teclado', k_undo: 'Desfazer ou refazer', undone: 'Desfeito', redone: 'Refeito', k_play: 'Play ou pausa', k_jump: 'Voltar ou avançar 5 segundos', k_frame: 'Quadro anterior ou próximo', k_second: 'Voltar ou avançar 1 segundo',
+    keysTitle: 'Atalhos de teclado', k_undo: 'Desfazer ou refazer', tip_theme: 'Tema', theme_system: 'Seguir o sistema', theme_light: 'Claro', theme_dark: 'Escuro', heavyTitle: 'Vídeo grande: otimizando a prévia', heavyBody: 'Este arquivo é pesado para o navegador, então o ClipKnife está criando uma cópia mais leve para editar sem travar. Você pode continuar trabalhando, e a exportação sempre usa o arquivo original.', heavySkip: 'Manter o original', heavySkipTip: 'Para de criar a cópia leve e continua usando o arquivo original', heavyReady: 'Prévia fluida pronta. A exportação continua usando o original.', heavyFail: 'Não foi possível criar a prévia mais leve.', undone: 'Desfeito', redone: 'Refeito', k_play: 'Play ou pausa', k_jump: 'Voltar ou avançar 5 segundos', k_frame: 'Quadro anterior ou próximo', k_second: 'Voltar ou avançar 1 segundo',
     k_cue: 'Legenda anterior ou próxima', k_drag: 'Liga ou desliga o arrastar no vídeo', k_new: 'Nova legenda no tempo atual', k_mute: 'Mudo', k_full: 'Tela cheia', k_help: 'Esta lista',
     tip_play: 'Play ou pausa · Espaço ou K', tip_prevCue: 'Legenda anterior · [', tip_nextCue: 'Próxima legenda · ]', tip_frameBack: 'Quadro anterior · Seta esquerda', tip_frameFwd: 'Próximo quadro · Seta direita',
     tip_rate: 'Velocidade de reprodução', tip_mute: 'Mudo · M', tip_volume: 'Volume', tip_loop: 'Repetir a parte cortada durante a reprodução', tip_full: 'Tela cheia · F', tip_seek: 'Arraste para percorrer o vídeo',
@@ -130,7 +132,7 @@ const settings = { preset: 'pop', scale: 1, posX: .5, posY: .72, dragMode: true,
   shadow: 'preset', shadowAmount: 1, backdrop: 'preset', backdropColor: '#000000', backdropOpacity: .55,
   fxShake: 0, fxMisalign: 0, fxFloat: 0, fxSpeed: 1, fxTarget: 'words',
   format: '9:16', fit: 'blur', zoom: 1.18, panX: 0, panY: 0, blur: 25, cropL: 0, cropR: 0, cropT: 0, cropB: 0,
-  res: 'auto', codec: 'h264', qp: '20', start: 0, end: 0, loop: true };
+  res: 'auto', codec: 'h264', qp: '20', normalize: false, denoise: false, cutSilence: false, start: 0, end: 0, loop: true };
 
 const fmt = (text, ...args) => text.replace(/\{(\d+)\}/g, (m, i) => args[i]);
 
@@ -599,6 +601,92 @@ function syncSettingInputs() {
 
 const clock = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
+const THEMES = ['system', 'light', 'dark'];
+
+function storedTheme() {
+  try { const v = localStorage.getItem('theme'); return THEMES.includes(v) ? v : null; } catch (e) { return null; }
+}
+
+function applyTheme(mode) {
+  const theme = THEMES.includes(mode) ? mode : 'system';
+  document.documentElement.dataset.theme = theme;
+  const label = T['theme_' + theme];
+  setTip($('theme'), `${T.tip_theme}: ${label}`);
+  $('theme').setAttribute('aria-label', `${T.tip_theme}: ${label}`);
+}
+
+function cycleTheme() {
+  const next = THEMES[(THEMES.indexOf(document.documentElement.dataset.theme) + 1) % THEMES.length];
+  try { localStorage.setItem('theme', next); } catch (e) { }
+  applyTheme(next);
+  status(T['theme_' + next]);
+}
+
+const REPORT_LIMIT = 20;
+let reports = 0;
+
+function reportVideo(kind) {
+  if (reports >= REPORT_LIMIT) return;
+  reports++;
+  const e = video.error;
+  const text = `${kind} t=${video.currentTime.toFixed(1)} ready=${video.readyState} net=${video.networkState} err=${e ? e.code + ':' + e.message : '-'} proxy=${previewState} src=${video.currentSrc.includes('proxy=1') ? 'copy' : 'original'}`;
+  api('/api/log', text).catch(() => {});
+}
+
+let previewState = 'idle', previewTimer = null;
+const PREVIEW_POLL_MS = 700;
+
+function showHeavy(visible, percent, left) {
+  const box = $('heavy');
+  box.hidden = !visible;
+  document.body.classList.toggle('preparing', visible);
+  if (percent !== undefined) { $('heavyBar').value = percent; $('heavyPct').textContent = left ? `${percent}% · ${left}` : `${percent}%`; }
+}
+
+function swapSource(url) {
+  const at = video.currentTime, resume = !video.paused;
+  video.pause();
+  video.addEventListener('loadedmetadata', () => {
+    video.currentTime = lastTime = Math.min(at, info.duration);
+    if (resume) video.play();
+  }, { once: true });
+  video.src = url;
+}
+
+async function preparePreview() {
+  if (previewState !== 'idle') return;
+  previewState = 'building';
+  $('heavyWhy').textContent = `${info.width}×${info.height} · ${Math.round(info.fps)} fps · ${(info.bytes / 1048576).toFixed(0)} MB`;
+  showHeavy(true, 0);
+  try {
+    await api('/api/proxy', '');
+    const poll = async () => {
+      if (previewState !== 'building') return;
+      try {
+        const s = await api('/api/proxy/status');
+        if (s.state === 'ready') {
+          previewState = 'ready'; showHeavy(false);
+          swapSource(`/media?t=${token}&proxy=1`);
+          status(T.heavyReady);
+          return;
+        }
+        if (s.state === 'failed') { previewState = 'failed'; showHeavy(false); status(s.error || T.heavyFail); return; }
+        showHeavy(true, s.percent, s.left);
+      } catch (e) { previewState = 'failed'; showHeavy(false); status(e.message); return; }
+      previewTimer = setTimeout(poll, PREVIEW_POLL_MS);
+    };
+    poll();
+  } catch (e) { previewState = 'failed'; showHeavy(false); status(e.message); }
+}
+
+function skipPreview() {
+  if (previewState !== 'building') return;
+  previewState = 'skipped';
+  clearTimeout(previewTimer);
+  showHeavy(false);
+  api('/api/proxy/cancel', '').catch(() => {});
+}
+
 let scrubbing = false, pendingSeek = null;
 
 function scrubTo(t) {
@@ -843,6 +931,7 @@ function applyTips() {
   }
   for (const e of document.querySelectorAll('[data-tab]')) setTip(e, T['tip_tab_' + e.dataset.tab]);
   for (const e of document.querySelectorAll('[data-anchor]')) setTip(e, T.tip_anchor);
+  setTip($('heavySkip'), T.heavySkipTip);
   document.addEventListener('pointerover', e => {
     const t = e.target.closest ? e.target.closest('[data-tip]') : null;
     if (t === tipTarget) return;
@@ -979,16 +1068,24 @@ async function exportVideo() {
   try {
     const q = geometry(false), fps = exportFps();
     const start = settings.start, end = settings.end;
-    const frames = frameCount(fps);
+    let cuts = null, frames = frameCount(fps);
+    if (settings.cutSilence) {
+      status(T.analyzing);
+      const found = await api('/api/silence', JSON.stringify({ start, end, fps }), 'application/json');
+      cuts = found.cuts;
+      frames = cuts.reduce((n, c) => n + c[1], 0);
+    }
     status(fmt(T.rendering, 0, frames, 0));
     await api('/api/export/start', JSON.stringify({ ...q, start, end, fps, blurBackground: settings.fit === 'blur' && settings.format !== 'original',
-      blur: Math.round(settings.blur * q.ow / 1080), codec: settings.codec, qp: +settings.qp }), 'application/json');
+      blur: Math.round(settings.blur * q.ow / 1080), codec: settings.codec, qp: +settings.qp,
+      normalize: settings.normalize, denoise: settings.denoise, cuts }), 'application/json');
     const layer = el('canvas', { width: q.ow, height: q.oh }), g = layer.getContext('2d');
     const png = () => new Promise(resolve => layer.toBlob(resolve, 'image/png'));
     const blank = await png();
+    const times = cuts ? cuts.flatMap(c => Array.from({ length: c[1] }, (_, k) => (c[0] + k) / fps)) : null;
     for (let i = 0; i < frames; i++) {
       if (abort) throw new Error(T.cancelled);
-      const t = start + i / fps;
+      const t = times ? times[i] : start + i / fps;
       let frame = blank;
       if (activeCues(t).length) { g.clearRect(0, 0, q.ow, q.oh); drawCaptions(g, t, q.ow, q.oh); frame = await png(); }
       await api('/api/export/frame', frame, 'image/png');
@@ -1038,6 +1135,8 @@ async function init() {
   info = await api('/api/state');
   T = Object.assign({}, TEXT.en, TEXT[info.language] || EXTRA_TEXT[info.language] || {});
   document.documentElement.lang = info.language;
+  applyTheme(storedTheme() || info.theme);
+  $('theme').onclick = cycleTheme;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-p]')) e.placeholder = T[e.dataset.p];
   applyTips();
@@ -1060,13 +1159,10 @@ async function init() {
   lastSnapshot = snapshot();
   loadFonts().catch(() => { $('fontStatus').textContent = T.fontFail; });
 
-  let proxied = false;
-  video.onerror = async () => {
-    if (proxied) return;
-    proxied = true; status(T.proxy);
-    try { await api('/api/proxy', ''); video.src = `/media?t=${token}&proxy=1`; status(''); } catch (e) { status(e.message); }
-  };
+  video.onerror = () => { reportVideo('error'); preparePreview(); };
+  for (const name of ['stalled', 'waiting', 'abort', 'emptied']) video.addEventListener(name, () => reportVideo(name));
   video.src = `/media?t=${token}`;
+  if (info.heavy) preparePreview();
   try { const v = parseFloat(localStorage.getItem('clipknife.volume')); if (v >= 0 && v <= 1) $('volume').value = v; } catch (e) {}
   setVolume();
 
@@ -1084,6 +1180,7 @@ async function init() {
   });
   $('seek').oninput = e => { scrubbing = true; scrubTo(+e.target.value); };
   $('seek').onchange = () => { scrubbing = false; };
+  $('heavySkip').onclick = skipPreview;
   $('prevCue').onclick = () => jumpCue(-1);
   $('nextCue').onclick = () => jumpCue(1);
   $('frameBack').onclick = () => stepFrames(-1);

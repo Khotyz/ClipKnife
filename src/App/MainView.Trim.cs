@@ -54,6 +54,7 @@ namespace ClipKnife.App
             Click("TrBackF", () => { Nudge(-1 / FrameRate()); line.Focus(); });
             Click("TrFwdF", () => { Nudge(1 / FrameRate()); line.Focus(); });
             Click("TrPlay", () => { TogglePlay(); line.Focus(); });
+            Click("TrFrame", SaveFrame);
             var player = E<MediaElement>("TrPlayer");
             player.MediaOpened += (s, e) => PlayerOpened();
             player.MediaFailed += (s, e) => PlayerFailed();
@@ -253,7 +254,7 @@ namespace ClipKnife.App
 
         public static bool TooHeavyForPlayer(MediaInfo info)
         {
-            return info.Bytes > MaxDirectPlayBytes || info.Width > 1920 || info.Height > 1088 || info.Fps > 31 || info.BitRate > MaxDirectPlayBitRate;
+            return PreviewProxy.IsHeavy(info);
         }
 
         static bool Native(MediaInfo info)
@@ -327,11 +328,7 @@ namespace ClipKnife.App
                     if (made || generation != trGen) break;
                     try
                     {
-                        var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error", "-y" };
-                        if (hardware) args.AddRange(new[] { "-hwaccel", "auto" });
-                        args.AddRange(new[] { "-i", input, "-map", "0:V:0", "-map", "0:a:0?",
-                            "-vf", "fps=fps='min(30,source_fps)',scale=-2:'min(480,ih)':flags=fast_bilinear,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "27", "-g", "15",
-                            "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", proxy });
+                        var args = PreviewProxy.Arguments(input, proxy, TrimProxyHeight, hardware);
                         var p = Proc.Start(exe, args);
                         trProxy = p;
                         try { p.PriorityClass = ProcessPriorityClass.BelowNormal; }
@@ -340,7 +337,7 @@ namespace ClipKnife.App
                         var errors = p.StandardError.ReadToEndAsync();
                         p.WaitForExit();
                         made = p.ExitCode == 0 && File.Exists(proxy);
-                        if (!made) Log.Warn("Preview proxy failed (hardware=" + hardware + "): " + errors.Result);
+                        if (!made && generation == trGen) Log.Warn("Preview proxy failed (hardware=" + hardware + "): " + errors.Result);
                     }
                     catch (Exception logged) { Log.Error("MainView.Trim#1", logged); }
                 }
@@ -455,6 +452,22 @@ namespace ClipKnife.App
                     }
                     if (trDirty) RequestFrame(trDirtyFast);
                 });
+            });
+        }
+
+        void SaveFrame()
+        {
+            if (running != null || source == null || !source.HasVideo || !EnsureFFmpeg()) return;
+            string name = Path.GetFileNameWithoutExtension(source.Path) + "_" + Stamp(trHead).Replace(':', '-').Replace('.', '-');
+            var d = new Microsoft.Win32.SaveFileDialog { Filter = T_("filter_image"), DefaultExt = ".png", FileName = name, InitialDirectory = Path.GetDirectoryName(source.Path) };
+            if (!Modal(() => d.ShowDialog(Window) == true)) return;
+            string target = d.FileName, video = source.Path, ffmpeg = ff.FFmpeg;
+            double at = trHead, length = source.Duration;
+            RunInBackground(ctx => Frames.Save(ffmpeg, video, at, length, target), () =>
+            {
+                Status("frame_saved", Path.GetFileName(target));
+                lastOutput = target;
+                E<Button>("Reveal").Visibility = Visibility.Visible;
             });
         }
     }

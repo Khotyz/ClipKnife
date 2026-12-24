@@ -64,6 +64,7 @@ namespace ClipKnife.App
             RestoreOptions();
             ApplyTheme();
             Wire();
+            WireTheme();
             ApplyLanguage();
             string first = launch.Tool ?? settings.Tool;
             SelectTool(Array.IndexOf(Tools, first) >= 0 ? first : "Compress");
@@ -152,7 +153,9 @@ namespace ClipKnife.App
                 var files = e.Data.GetData(DataFormats.FileDrop) as string[];
                 e.Handled = true;
                 if (files == null || files.Length == 0 || running != null) return;
-                if (tool == "Merge") AddToMerge(files); else Load(files[0]);
+                if (tool == "Merge") AddToMerge(files);
+                else if (files.Length > 1 || Directory.Exists(files[0])) AddBatch(files);
+                else Load(files[0]);
             };
             Window.Closing += (s, e) =>
             {
@@ -205,18 +208,6 @@ namespace ClipKnife.App
             settings.Save();
         }
 
-        void ApplyTheme()
-        {
-            object light = null;
-            try { light = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 0); }
-            catch (Exception logged) { Log.Error("MainView#1", logged); }
-            if (!(light is int) || (int)light == 0) return;
-            string[,] colors = { { "Bg", "#F5F5F7" }, { "Side", "#EAEAEE" }, { "Text", "#1A1A1A" }, { "Sub", "#A0000000" },
-                { "CardBg", "#FFFFFF" }, { "Panel", "#FFFFFF" }, { "Line", "#22000000" }, { "Ctl", "#0A000000" }, { "Hover", "#14000000" } };
-            for (int i = 0; i < colors.GetLength(0); i++)
-                Window.Resources[colors[i, 0]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i, 1]));
-        }
-
         void ApplyLanguage()
         {
             foreach (var k in Strings.Keys) Window.Resources[k] = Strings.Get(k);
@@ -226,6 +217,7 @@ namespace ClipKnife.App
             ShowInfo();
             Estimate();
             FillEncoderBox();
+            FillThemeBox();
             FillPlatformBox();
             ShowFFmpegState();
             ApplyTips(Window);
@@ -374,6 +366,9 @@ namespace ClipKnife.App
             var auto = E<CheckBox>("AutoUpdateBox");
             auto.IsChecked = settings.AutoUpdate;
             auto.Click += (s, e) => { settings.AutoUpdate = auto.IsChecked == true; settings.Save(); };
+            var notify = E<CheckBox>("NotifyBox");
+            notify.IsChecked = settings.Notify;
+            notify.Click += (s, e) => { settings.Notify = notify.IsChecked == true; settings.Save(); };
             Click("ShellUpdate", () => { CloseSettings(); InstallModernMenu(); });
         }
 
@@ -507,6 +502,11 @@ namespace ClipKnife.App
             var first = tool == "Merge" ? (merge.Count > 0 ? merge[0] : null) : source;
             var box = E<TextBox>("OutPath");
             if (first == null) { box.Text = ""; return; }
+            box.Text = OutputFor(first);
+        }
+
+        string OutputFor(MediaInfo first)
+        {
             var job = JobSpec.Empty(tool == "Captions" ? "Adjust" : tool);
             string ext = ".mp4";
             switch (tool)
@@ -519,7 +519,58 @@ namespace ClipKnife.App
                 case "Audio": ext = AudioJob.Extension(SelectedAudio()); break;
                 case "Convert": ext = On("CvMkv") ? ".mkv" : On("CvMov") ? ".mov" : ".mp4"; break;
             }
-            box.Text = Naming.Unique(first.Path, job.Suffix, ext, Queued);
+            return Naming.Unique(first.Path, job.Suffix, ext, Queued);
+        }
+
+        static readonly string[] BatchTools = { "Compress", "Vertical", "Gif", "Audio", "Convert", "Adjust" };
+        bool batchMode;
+
+        void AddBatch(string[] dropped)
+        {
+            if (Array.IndexOf(BatchTools, tool) < 0)
+            {
+                if (dropped.Length > 1 && !Directory.Exists(dropped[0])) Load(dropped[0]);
+                else { Fail("err_folder_tool"); Show(T_("err_folder_tool"), MessageBoxImage.Information); }
+                return;
+            }
+            if (!EnsureFFmpeg()) return;
+            var files = new List<string>();
+            foreach (var path in dropped)
+            {
+                if (Directory.Exists(path)) files.AddRange(Folders.Media(path));
+                else if (File.Exists(path)) files.Add(path);
+            }
+            if (files.Count == 0) { Fail("err_folder_empty"); return; }
+            var before = source;
+            int added = 0, skipped = 0;
+            batchMode = true;
+            try
+            {
+                foreach (var path in files)
+                {
+                    try
+                    {
+                        var info = JobSpec.Probe(ff, path);
+                        if (tool == "Audio" ? !info.HasAudio : !info.HasVideo) { skipped++; continue; }
+                        source = info;
+                        var job = BuildJob();
+                        if (job == null || !CodecSupported(job)) { skipped++; continue; }
+                        job.Output = OutputFor(info);
+                        queue.Add(job);
+                        added++;
+                    }
+                    catch (UserError ex) { Log.Warn("Batch skipped " + path + ": " + ex.Message); skipped++; }
+                }
+            }
+            finally
+            {
+                source = before;
+                batchMode = false;
+            }
+            ShowQueueCount();
+            SuggestOutput();
+            SaveOptions();
+            Status("queue_folder_added", added, skipped);
         }
 
         AudioFormat SelectedAudio()
@@ -651,19 +702,19 @@ namespace ClipKnife.App
                     if (max <= 0) throw new UserError("est_bad");
                     var codec = CodecOf("Cm");
                     if (CompressJob.MakePlan(source, max, codec, On("CmScale")).VideoKbps < CompressJob.MinKbps) throw new UserError("err_too_small");
-                    if (max >= source.Bytes && !Ask(T_("ask_smaller"))) return null;
+                    if (max >= source.Bytes && !batchMode && !Ask(T_("ask_smaller"))) return null;
                     return new CompressJob { Source = source, MaxBytes = max, Codec = codec, AutoScale = On("CmScale"), Container = On("CmMkv") ? Container.Mkv : Container.Mp4 };
                 case "Vertical": return Vertical();
                 case "Crop": return Crop();
                 case "Trim": return new TrimJob { Source = source, Start = Time("TrStart"), End = Time("TrEnd"), Precise = On("TrPrecise"), Codec = CodecOf("Tr"), Qp = Qp("Tr") };
                 case "Gif": return new GifJob { Source = source, Start = Time("GfStart"), Length = Number("GfLength"),
                     Width = On("GfW320") ? 320 : On("GfW720") ? 720 : 480, Fps = On("GfF10") ? 10 : On("GfF24") ? 24 : 15 };
-                case "Audio": return new AudioJob { Source = source, Normalize = On("AuNorm"), Format = SelectedAudio() };
+                case "Audio": return new AudioJob { Source = source, Normalize = On("AuNorm"), Denoise = On("AuDenoise"), Format = SelectedAudio() };
                 case "Convert": return new ConvertJob { Source = source, Remux = On("CvRemux"), Codec = CodecOf("Cv"), Qp = Qp("Cv"),
                     Extension = On("CvMkv") ? ".mkv" : On("CvMov") ? ".mov" : ".mp4",
                     MaxShortSide = On("CvR1080") ? 1080 : On("CvR720") ? 720 : On("CvR480") ? 480 : 0,
                     MaxFps = On("CvF60") ? 60 : On("CvF30") ? 30 : 0 };
-                default: return new AdjustJob { Source = source, Speed = Number("AdSpeed"), Mirror = On("AdMirror"), Mute = On("AdMute"), Normalize = On("AdNorm"),
+                default: return new AdjustJob { Source = source, Speed = Number("AdSpeed"), Mirror = On("AdMirror"), Mute = On("AdMute"), Normalize = On("AdNorm"), Denoise = On("AdDenoise"), RemoveSilence = On("AdSilence"),
                     Rotate = On("AdRotR") ? Turn.Right : On("AdRotL") ? Turn.Left : On("AdRot180") ? Turn.Half : Turn.None,
                     FadeIn = Optional("AdFadeIn"), FadeOut = Optional("AdFadeOut"), Codec = CodecOf("Ad"), Qp = Qp("Ad") };
             }
@@ -693,6 +744,7 @@ namespace ClipKnife.App
                     studioVideo = source.Path;
                 }
                 studio.Language = Strings.Language;
+                studio.Theme = settings.Theme;
                 var box = E<TextBox>("StudioUrl");
                 box.Text = studio.Url;
                 box.Visibility = Visibility.Visible;
@@ -715,8 +767,7 @@ namespace ClipKnife.App
         // Typing in the crop boxes redraws a full frame, so wait for the user to pause; the trim preview needs a shorter pause while scrubbing.
         const int CropDebounceMs = 250, TrimPreviewDebounceMs = 70, TrimSettleMs = 350, TrimSeekThrottleMs = 120, TrimSeekSettleMs = 500, TrimClockMs = 40, IdleRetrySeconds = 3;
         // A frame requested exactly at the end of a file often does not exist, so previews stay slightly before it.
-        // The built-in Windows player cannot scrub files this heavy; they get a light preview copy instead.
-        const long MaxDirectPlayBytes = 300L * 1024 * 1024, MaxDirectPlayBitRate = 16000000;
+        const int TrimProxyHeight = 480, RemoveAttempts = 5, RemoveWaitMs = 300;
         const double SnapshotEndFactor = 0.98;
 
         static string ExePath { get { return Assembly.GetExecutingAssembly().Location; } }
@@ -833,6 +884,7 @@ namespace ClipKnife.App
                 Status("st_done", size, job.Output);
                 E<ProgressBar>("Bar").Value = 100;
                 E<Button>("Reveal").Visibility = Visibility.Visible;
+                if (!quiet) Notifier.Finished(Window, settings.Notify, true);
                 if (succeeded != null) succeeded();
             }, (error, cancelled) =>
             {

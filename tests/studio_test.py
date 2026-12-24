@@ -9,7 +9,7 @@ shots = sys.argv[1] if len(sys.argv) > 1 else work
 os.makedirs(shots, exist_ok=True)
 video, srt, exe = (os.path.join(work, n) for n in ('talk.webm', 'subs.srt', 'host.exe'))
 subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'gradients=s=1280x720:r=30:d=6:speed=0.04:c0=0x1d2671:c1=0xc33764:c2=0xff9966:nb_colors=3',
-                '-f', 'lavfi', '-i', 'sine=d=6', '-c:v', 'libvpx-vp9', '-crf', '18', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '8',
+                '-f', 'lavfi', '-i', 'sine=d=6', '-af', "volume='if(between(t,2,4),0,1)':eval=frame", '-c:v', 'libvpx-vp9', '-crf', '18', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '8',
                 '-c:a', 'libopus', '-shortest', video], check=True)
 open(srt, 'w', encoding='cp1252').write('1\n00:00:00,200 --> 00:00:03,000\nIsso é uma legenda viral de teste\n\n2\n00:00:03,100 --> 00:00:05,800\n<i>ação, coração e emoção</i>\n')
 core = [os.path.join(root, 'src/Core', f) for f in os.listdir(os.path.join(root, 'src/Core'))]
@@ -183,6 +183,25 @@ try:
             page.wait_for_function('!exporting', timeout=240000)
             assert 'Saved:' in page.inner_text('#status') and '720×1280 (720p)' in page.inner_text('#status'), page.inner_text('#status')
             assert os.path.exists(os.path.join(work, 'talk_captioned_720p.mp4'))
+        before = set(glob.glob(os.path.join(work, 'talk_captioned_*.mp4')))
+        page.evaluate('settings.res = "720"; settings.format = "original"; settings.cropL = 0; settings.cropB = 0; settings.cutSilence = true; settings.normalize = true; settings.denoise = true; setTrim(0, 6)')
+        page.click('#export')
+        page.wait_for_function('!exporting', timeout=240000)
+        made = set(glob.glob(os.path.join(work, 'talk_captioned_*.mp4'))) - before
+        assert len(made) == 1, page.inner_text('#status')
+        cutout = made.pop()
+        meta = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,duration,nb_frames', '-of', 'json', cutout]))
+        by = {s['codec_type']: s for s in meta['streams']}
+        assert 3.9 < float(by['video']['duration']) < 4.6, meta
+        assert abs(float(by['audio']['duration']) - float(by['video']['duration'])) < 0.15, meta
+        page.evaluate('settings.cutSilence = false; settings.normalize = false; settings.denoise = false')
+        silent = json.loads(page.evaluate('(async () => JSON.stringify(await api("/api/silence", JSON.stringify({start: 0, end: 6, fps: 30}), "application/json")))()'))
+        assert len(silent['cuts']) == 2 and 3.9 < silent['seconds'] < 4.6, silent
+        parts0 = urllib.parse.urlparse(url)
+        conn = http.client.HTTPConnection(parts0.netloc)
+        conn.request('POST', '/api/silence?t=' + urllib.parse.parse_qs(parts0.query)['t'][0], body=json.dumps({'start': 5, 'end': 1, 'fps': 30}))
+        assert conn.getresponse().status >= 400
+        conn.close()
         page.evaluate('settings.posX = .5; settings.posY = .72; settings.dragMode = true; video.pause(); video.currentTime = cues[0].start + .1; drawPreview()')
         page.evaluate('selected = null')
         page.click('[data-anchor="0,0"]')
@@ -248,6 +267,25 @@ try:
         page.keyboard.press('Control+y')
         assert page.evaluate('cues[0].text') == 'undo edited'
         assert page.evaluate('undoStack.length >= 1')
+
+        page.evaluate('document.documentElement.dataset.theme = "system"')
+        for expected in ('light', 'dark', 'system'):
+            page.click('#theme')
+            assert page.evaluate('document.documentElement.dataset.theme') in ('light', 'dark', 'system')
+        page.evaluate('document.documentElement.dataset.theme = "light"')
+        assert page.evaluate('getComputedStyle(document.body).backgroundColor') == 'rgb(243, 243, 246)'
+        page.screenshot(path=os.path.join(shots, 'light.png'))
+        page.evaluate('document.documentElement.dataset.theme = "dark"')
+        assert page.evaluate('getComputedStyle(document.body).backgroundColor') == 'rgb(23, 24, 28)'
+        page.evaluate('showHeavy(true, 42, "0:35")')
+        page.screenshot(path=os.path.join(shots, 'heavy.png'))
+        page.evaluate('showHeavy(false)')
+        page.evaluate('previewState = "idle"; preparePreview()')
+        page.wait_for_function('previewState === "ready"', timeout=60000)
+        assert page.evaluate('video.src.includes("proxy=1")')
+        page.wait_for_function('video.readyState >= 1', timeout=15000)
+        assert page.evaluate('document.getElementById("heavy").hidden')
+        page.evaluate('previewState = "idle"')
 
         parts = urllib.parse.urlparse(url)
         token = urllib.parse.parse_qs(parts.query)['t'][0]

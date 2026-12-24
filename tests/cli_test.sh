@@ -78,6 +78,7 @@ check "convert encode" exits 0 convert -i "$src" -o "$data/h.mkv" --codec hevc -
 check "convert hevc" is "$data/h.mkv" "(m['streams'][0]['codec'], m['height'])" "('hevc', 240)"
 check "adjust" exits 0 adjust -i "$src" -o "$data/ad.mp4" --speed 2 --rotate right --mirror --normalize --fade-in 0.5 --fade-out 1 --software --quiet
 check "adjust result" is "$data/ad.mp4" "m['width']==360 and abs(m['duration']-3)<0.3" True
+check "denoise and silence flags" exits 0 adjust -i "$src" -o "$data/dn.mp4" --denoise --remove-silence --software --quiet
 check "fade only" exits 0 adjust -i "$src" -o "$data/fade.mp4" --fade-out 2 --software --quiet
 luma() { ffmpeg -loglevel error -ss "$2" -i "$1" -frames:v 1 -vf scale=1:1,format=gray -f rawvideo - | od -An -tu1 | tr -d ' '; }
 check "fade reaches black" [ "$(luma "$data/fade.mp4" 5.9)" -lt 30 ]

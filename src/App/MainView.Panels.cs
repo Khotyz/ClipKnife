@@ -277,6 +277,7 @@ namespace ClipKnife.App
                 prefix = "";
                 SuggestOutput();
                 Status("queue_done", done, failures);
+                Notifier.Finished(Window, settings.Notify, failures == 0);
                 return;
             }
             var job = queue[0];

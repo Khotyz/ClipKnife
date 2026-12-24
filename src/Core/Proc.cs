@@ -12,7 +12,7 @@ namespace ClipKnife.Core
 
     public class JobContext
     {
-        public volatile bool Cancelled;
+        public volatile bool Cancelled, LowPriority;
         public Action<double, string> Progress = delegate { };
         public volatile string TimeLeft;
         Process current;
@@ -80,14 +80,15 @@ namespace ClipKnife.Core
             }
         }
 
-        public static ProcResult Encode(string ffmpeg, IEnumerable<string> args, double duration, string label, JobContext job)
+        public static ProcResult Encode(string ffmpeg, IEnumerable<string> args, double duration, string label, JobContext job, string logLevel = "error")
         {
             job.ThrowIfCancelled();
-            var all = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-y" };
+            var all = new List<string> { "-hide_banner", "-nostdin", "-loglevel", logLevel, "-nostats", "-progress", "pipe:1", "-y" };
             all.AddRange(args);
             using (var p = Start(ffmpeg, all))
             {
                 job.Attach(p);
+                if (job.LowPriority) { try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (Exception logged) { Log.Error("Proc#priority", logged); } }
                 var e = p.StandardError.ReadToEndAsync();
                 string line;
                 var eta = new EtaEstimator();

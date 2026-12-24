@@ -220,8 +220,12 @@ namespace ClipKnife.App
 
         static void Remove(string folder)
         {
-            try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
-            catch (Exception logged) { Log.Error("MainView.Extras#2", logged); }
+            for (int attempt = 0; attempt < RemoveAttempts; attempt++)
+            {
+                try { if (Directory.Exists(folder)) Directory.Delete(folder, true); return; }
+                catch (IOException logged) { if (attempt == RemoveAttempts - 1) Log.Error("MainView.Extras#2", logged); else System.Threading.Thread.Sleep(RemoveWaitMs); }
+                catch (UnauthorizedAccessException logged) { if (attempt == RemoveAttempts - 1) Log.Error("MainView.Extras#2", logged); else System.Threading.Thread.Sleep(RemoveWaitMs); }
+            }
         }
 
         void ShowShellButton()

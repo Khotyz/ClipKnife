@@ -54,22 +54,24 @@ On first start ClipKnife downloads FFmpeg by itself if it is not installed. The 
 | Caption studio | Player, SRT/VTT/TXT transcript import, 27 animated presets, outline, shadow and background options, drag captions on the video with anchor points, any font, extra effects (shake, misalignment, float), trim, crop, export up to 4K |
 | Compress | Fits a video under a size limit. One-click platforms (H.264, web-optimized MP4): Discord 10 / 20 MB, Email 25 MB, Steam chat 30 MB, Nitro Basic 50 MB, WhatsApp 180 MB, Nitro 500 MB |
 | Vertical 9:16 | Blurred or black background, zoom, offsets, frame preview, 10 s sample |
-| Trim | Built-in player and timeline with draggable handles and frame preview. Instant lossless cut or frame-accurate re-encode |
+| Trim | Built-in player and timeline with draggable handles and frame preview. Instant lossless cut or frame-accurate re-encode. **Save frame** exports the current frame as a full-size PNG or JPG |
 | Crop | Draw the area to keep over the video (free or 16:9, 9:16, 1:1, 4:3, 4:5), drag edges to resize, type exact pixels |
 | GIF | Palette-optimized GIFs |
-| Extract audio | MP3, M4A, WAV, FLAC, Opus or AAC, optional loudness normalization |
+| Extract audio | MP3, M4A, WAV, FLAC, Opus or AAC, optional loudness normalization and background noise reduction |
 | Convert | Remux to MP4/MKV/MOV, or re-encode with resolution and frame rate caps |
-| Adjust | Speed, fade in and out, rotation, mirror, mute, loudness |
+| Adjust | Speed, fade in and out, rotation, mirror, mute, loudness normalization, background noise reduction and removal of silent parts |
 | Merge | Joins videos of different sizes and frame rates, to MP4 or MKV |
 
 Platform limits change from time to time; you can always type a custom size. Compress can also write MP4 or MKV.
 
 Also included:
 
+- **Light, dark or system theme** in the app and in the caption studio, chosen in Settings (and the studio header).
 - **Settings flyout:** encoder, FFmpeg status, Explorer menu, language and update checks in one place, with a status dot in the sidebar
 - **Media details:** container, duration, bitrate and a table of every stream
 - **Job history:** the last 50 jobs, with Redo and Show in folder
-- **Batch queue:** line up jobs with **Queue**, reorder them and run them one after another
+- **Batch queue:** line up jobs with **Queue**, reorder them and run them one after another. Drop a folder, or several files, on Compress, Vertical, GIF, Extract audio, Convert or Adjust to queue every video in it with the current options (subfolders are not included)
+- **Finish alert:** the taskbar icon flashes and a sound plays when a job or the whole queue finishes while ClipKnife is in the background (can be turned off in Settings). **Show in folder** appears next to the result
 - **My presets:** save the options of a tool under a name (shown only on the tools where it makes sense)
 - **8 languages:** English, Portuguese (Brazil), Spanish, Simplified Chinese, French, German, Russian and Japanese. The app picks your Windows language and you can change it in Settings
 - **Tooltips** on every control
@@ -111,7 +113,8 @@ ClipKnife.Cli crop -i clip.mp4 --aspect 1:1
 ClipKnife.Cli crop -i clip.mp4 --x 100 --y 0 --width 800 --height 720
 ClipKnife.Cli vertical -i clip.mp4 -o short.mp4 --zoom 1.35 --blur 25
 ClipKnife.Cli adjust -i clip.mp4 --speed 1.5 --fade-in 1 --fade-out 2
-ClipKnife.Cli audio -i clip.mp4 --format opus --normalize
+ClipKnife.Cli audio -i clip.mp4 --format opus --normalize --denoise
+ClipKnife.Cli adjust -i talk.mp4 --remove-silence --denoise
 ClipKnife.Cli merge -i a.mp4 -i b.mp4 -o joined.mkv
 ClipKnife.Cli compress -i clip.mp4 --preset "My preset"
 ClipKnife.Cli probe -i clip.mp4
@@ -174,10 +177,22 @@ The studio is laid out in three columns: the video with its player, the caption 
 | G | Turn dragging captions on the video on or off |
 | ? | List of shortcuts |
 
+**Big videos:** files over 300 MB, above 1080p, above 30 fps or with a very high bitrate get a lighter preview copy made automatically (with a progress notice), so seeking and playback stay smooth even in 4K. The export always uses your original file.
+
+**Audio on export:** the Export tab can normalize the loudness, reduce steady background noise and remove silent parts (pauses longer than half a second). Silent parts are cut from video and audio together and every caption keeps its place in the speech.
+
 **Undo:** `Ctrl+Z` undoes and `Ctrl+Y` (or `Ctrl+Shift+Z`) redoes edits to captions and style. The previous saved project is kept next to it as `<video>.clipknife.json.bak`.
 
-**Suggested workflow: automatic subtitles.** To get captions without typing them, generate an SRT or VTT file with [auto-subs](https://github.com/tmoroney/auto-subs), a free open-source tool that transcribes speech locally.
-Export the subtitles, save the file next to the video with the same name (ClipKnife loads it automatically) or use **Import** in the studio, then fix the timing and style the captions here.
+**No subtitles yet? Generate them first.** ClipKnife styles and burns captions; it does not transcribe speech. If your video has no subtitle file, create one with a free tool that runs on your own PC, then bring it here:
+
+| Tool | Notes |
+|---|---|
+| [auto-subs](https://github.com/tmoroney/auto-subs) | Free and open source, transcribes speech locally |
+| [Buzz](https://github.com/chidiwilliams/buzz) | Free and open source, offline transcription with Whisper models |
+| [Subtitle Edit](https://github.com/SubtitleEdit/subtitleedit) | Free and open source subtitle editor, can also transcribe with Whisper and is good for fixing timing |
+
+Export an SRT or VTT file, save it next to the video with the same name (ClipKnife loads it automatically) or use **Import** in the studio, then fix the text and style the captions here.
+Automatic transcripts always contain mistakes, so read them once before exporting. Check each tool's own license and privacy terms.
 
 **Fonts:** choose any font installed on the PC, one of the most used free fonts, or add a TTF, OTF, WOFF or WOFF2 file.
 The suggestions are ranked by popularity on Google Fonts and the font files come from the free [Fontsource](https://fontsource.org) API
@@ -248,6 +263,14 @@ CHANGELOG.md   Changes of the current version; becomes the release description
 assets     Logo
 docs       Screenshots used in this file
 ```
+
+## Community
+
+- [Contributing guide](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md)
+- [Privacy policy](PRIVACY.md)
+- [Getting help](SUPPORT.md)
 
 ## License
 

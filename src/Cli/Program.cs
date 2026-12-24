@@ -33,13 +33,13 @@ namespace ClipKnife.Cli
             { "trim", "start end precise codec qp" },
             { "crop", "x y width height aspect codec qp container" },
             { "gif", "start end length width fps" },
-            { "audio", "format normalize" },
+            { "audio", "format normalize denoise" },
             { "convert", "container reencode codec qp max-res max-fps" },
-            { "adjust", "speed rotate mirror mute normalize fade-in fade-out codec qp" },
+            { "adjust", "speed rotate mirror mute normalize denoise remove-silence fade-in fade-out codec qp" },
             { "merge", "codec qp container" }
         };
 
-        static readonly List<string> switches = new List<string> { "software", "quiet", "black", "sample", "precise", "reencode", "mirror", "mute", "normalize", "no-autoscale" };
+        static readonly List<string> switches = new List<string> { "software", "quiet", "black", "sample", "precise", "reencode", "mirror", "mute", "normalize", "denoise", "remove-silence", "no-autoscale" };
 
         class BadArgs : Exception { public BadArgs(string message) : base(message) { } }
 

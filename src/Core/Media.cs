@@ -131,7 +131,7 @@ namespace ClipKnife.Core
             {
                 { "path", Path }, { "container", Container }, { "duration", Duration }, { "bitrate", BitRate }, { "size", Bytes },
                 { "width", Width }, { "height", Height }, { "fps", HasVideo ? Math.Round(Fps, 3) : 0 },
-                { "hasVideo", HasVideo }, { "hasAudio", HasAudio }, { "streams", streams }
+                { "hasVideo", HasVideo }, { "hasAudio", HasAudio }, { "heavy", PreviewProxy.IsHeavy(this) }, { "streams", streams }
             };
         }
 

@@ -375,7 +375,7 @@ namespace ClipKnife.Core
     {
         public MediaInfo Source;
         public AudioFormat Format = AudioFormat.Mp3;
-        public bool Normalize;
+        public bool Normalize, Denoise;
 
         public override string Tool { get { return "Audio"; } }
         public override string ForcedExtension { get { return Extension(Format); } }
@@ -386,6 +386,7 @@ namespace ClipKnife.Core
         {
             s.Set("format", Format);
             s.Set("normalize", Normalize);
+            s.Set("denoise", Denoise);
         }
 
         public override void Read(JobSpec s, Func<string, MediaInfo> probe)
@@ -393,6 +394,7 @@ namespace ClipKnife.Core
             Source = Source1(s, probe, false);
             Format = s.Pick("format", AudioFormat.Mp3);
             Normalize = s.Flag("normalize", false);
+            Denoise = s.Flag("denoise", false);
         }
 
         protected override IEnumerable<string> Inputs() { return new[] { Source.Path }; }
@@ -401,7 +403,10 @@ namespace ClipKnife.Core
         {
             if (!Source.HasAudio) throw new UserError("err_no_audio");
             var a = new List<string> { "-i", Source.Path, "-map", "0:a:0", "-vn" };
-            if (Normalize) a.AddRange(new[] { "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000" });
+            var filters = new List<string>();
+            if (Denoise) filters.Add(Silence.Denoise);
+            if (Normalize) filters.Add("loudnorm=I=-14:TP=-1.5:LRA=11");
+            if (filters.Count > 0) a.AddRange(new[] { "-af", string.Join(",", filters.ToArray()), "-ar", "48000" });
             if (Format == AudioFormat.Mp3) a.AddRange(new[] { "-c:a", "libmp3lame", "-q:a", "2" });
             else if (Format == AudioFormat.M4a || Format == AudioFormat.Aac) a.AddRange(Aac);
             else if (Format == AudioFormat.Flac) a.AddRange(new[] { "-c:a", "flac", "-compression_level", "8" });
@@ -479,7 +484,7 @@ namespace ClipKnife.Core
         public MediaInfo Source;
         public double Speed = 1;
         public Turn Rotate = Turn.None;
-        public bool Mirror, Mute, Normalize;
+        public bool Mirror, Mute, Normalize, Denoise, RemoveSilence;
         public double FadeIn, FadeOut;
         public Codec Codec = Codec.H264;
         public int Qp = 20;
@@ -489,7 +494,7 @@ namespace ClipKnife.Core
 
         public bool ChangesVideo
         {
-            get { return Mirror || Rotate != Turn.None || Math.Abs(Speed - 1) > 0.001 || FadeIn > 0 || FadeOut > 0; }
+            get { return RemoveSilence || Mirror || Rotate != Turn.None || Math.Abs(Speed - 1) > 0.001 || FadeIn > 0 || FadeOut > 0; }
         }
 
         public override Codec? EncodingCodec { get { return ChangesVideo ? Codec : (Codec?)null; } }
@@ -501,6 +506,8 @@ namespace ClipKnife.Core
             s.Set("mirror", Mirror);
             s.Set("mute", Mute);
             s.Set("normalize", Normalize);
+            s.Set("denoise", Denoise);
+            s.Set("remove-silence", RemoveSilence);
             s.Set("fade-in", FadeIn);
             s.Set("fade-out", FadeOut);
             s.Set("codec", Codec);
@@ -515,6 +522,8 @@ namespace ClipKnife.Core
             Mirror = s.Flag("mirror", false);
             Mute = s.Flag("mute", false);
             Normalize = s.Flag("normalize", false);
+            Denoise = s.Flag("denoise", false);
+            RemoveSilence = s.Flag("remove-silence", false);
             FadeIn = s.Number("fade-in", 0, 0, 1e6);
             FadeOut = s.Number("fade-out", 0, 0, 1e6);
             Codec = s.Pick("codec", Codec.H264);
@@ -527,20 +536,38 @@ namespace ClipKnife.Core
         {
             if (Speed < 0.25 || Speed > 4) throw new UserError("err_speed");
             bool changeSpeed = Math.Abs(Speed - 1) > 0.001;
+            bool withAudio = !Mute && Source.HasAudio;
+            List<double[]> keep = null;
+            double span = Source.Duration;
+            if (RemoveSilence)
+            {
+                if (!Source.HasAudio) throw new UserError("err_no_audio");
+                var probe = new List<string> { "-i", Source.Path, "-map", "0:a:0", "-af", Silence.DetectFilter, "-f", "null", "-" };
+                var found = Proc.Encode(FFmpeg, probe, Source.Duration, "st_analyzing", ctx, "info");
+                if (found.Code != 0)
+                {
+                    Log.Warn("FFmpeg exited with " + found.Code + ": " + found.Command + Environment.NewLine + found.Error);
+                    throw new UserError("err_ffmpeg", found.Error.Trim()) { Command = found.Command };
+                }
+                keep = Silence.Keep(Silence.Parse(found.Error, Source.Duration), Source.Duration);
+                if (keep.Count == 0) throw new UserError("err_all_silent");
+                span = Silence.Total(keep);
+            }
             var vf = new List<string>();
             if (Rotate == Turn.Right) vf.Add("transpose=1");
             if (Rotate == Turn.Left) vf.Add("transpose=2");
             if (Rotate == Turn.Half) vf.Add("hflip,vflip");
             if (Mirror) vf.Add("hflip");
             if (changeSpeed) vf.Add("setpts=PTS/" + Fmt.N(Speed));
-            double length = Source.Duration / Speed;
+            double length = span / Speed;
             if (FadeIn < 0 || FadeOut < 0 || FadeIn > length || FadeOut > length) throw new UserError("err_fade");
             string outStart = Fmt.N(Math.Max(0, length - FadeOut));
             if (FadeIn > 0) vf.Add("fade=t=in:st=0:d=" + Fmt.N(FadeIn));
             if (FadeOut > 0) vf.Add("fade=t=out:st=" + outStart + ":d=" + Fmt.N(FadeOut));
-            bool encodeVideo = vf.Count > 0;
+            bool encodeVideo = vf.Count > 0 || keep != null;
 
             var af = new List<string>();
+            if (Denoise) af.Add(Silence.Denoise);
             if (changeSpeed)
             {
                 double s = Speed;
@@ -551,20 +578,28 @@ namespace ClipKnife.Core
             if (FadeIn > 0) af.Add("afade=t=in:st=0:d=" + Fmt.N(FadeIn));
             if (FadeOut > 0) af.Add("afade=t=out:st=" + outStart + ":d=" + Fmt.N(FadeOut));
 
-            var a = new List<string> { "-i", Source.Path, "-map", "0:V:0" };
-            if (!Mute) a.AddRange(new[] { "-map", "0:a:0?" });
-            if (encodeVideo)
+            var a = new List<string> { "-i", Source.Path };
+            if (keep != null)
             {
                 vf.Add("format=yuv420p");
-                a.AddRange(new[] { "-vf", string.Join(",", vf.ToArray()) });
+                a.AddRange(new[] { "-filter_complex", Silence.Graph(keep, vf, af, withAudio), "-map", "[v]" });
+                if (withAudio) a.AddRange(new[] { "-map", "[a]", "-ar", "48000" });
                 a.AddRange(Enc.Quality(Codec, Qp));
             }
-            else a.AddRange(new[] { "-c:v", "copy" });
-            if (!Mute && Source.HasAudio)
+            else
             {
-                if (af.Count > 0) a.AddRange(new[] { "-af", string.Join(",", af.ToArray()), "-ar", "48000" });
-                a.AddRange(Aac);
+                a.AddRange(new[] { "-map", "0:V:0" });
+                if (!Mute) a.AddRange(new[] { "-map", "0:a:0?" });
+                if (encodeVideo)
+                {
+                    vf.Add("format=yuv420p");
+                    a.AddRange(new[] { "-vf", string.Join(",", vf.ToArray()) });
+                    a.AddRange(Enc.Quality(Codec, Qp));
+                }
+                else a.AddRange(new[] { "-c:v", "copy" });
+                if (withAudio && af.Count > 0) a.AddRange(new[] { "-af", string.Join(",", af.ToArray()), "-ar", "48000" });
             }
+            if (withAudio) a.AddRange(Aac);
             AddFastStart(a);
             return Single(work, ctx, a, length);
         }

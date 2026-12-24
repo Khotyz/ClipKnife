@@ -60,9 +60,9 @@ namespace ClipKnife.Core
 
         public static string IssueUrl(string repository, string version, string command, string detail)
         {
-            string body = Body(version, command, detail);
-            if (body.Length > UrlBodyLimit) body = body.Substring(0, UrlBodyLimit);
-            return "https://github.com/" + repository + "/issues/new?title=" + Uri.EscapeDataString("FFmpeg error") + "&body=" + Uri.EscapeDataString(body);
+            string logs = "Command:\n" + Sanitize(command ?? "") + "\n\nError:\n" + Sanitize(Summary(detail));
+            if (logs.Length > UrlBodyLimit) logs = logs.Substring(0, UrlBodyLimit);
+            return "https://github.com/" + repository + "/issues/new?template=bug_report.yml&title=" + Uri.EscapeDataString("[Bug] FFmpeg error") + "&version=" + Uri.EscapeDataString(version) + "&logs=" + Uri.EscapeDataString(logs);
         }
     }
 }

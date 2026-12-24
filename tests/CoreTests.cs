@@ -68,7 +68,25 @@ static class CoreTests
 
         {
             string slow = Path.Combine(dir, "slow.png"), quick = Path.Combine(dir, "quick.jpg");
-            Check("thumbnail accurate", Thumbnails.Render(ff.FFmpeg, src, 3.3, slow, 320) && new FileInfo(slow).Length > 0);
+            {
+            var light = new MediaInfo { Width = 1280, Height = 720, Fps = 30, Bytes = 50L * 1024 * 1024, BitRate = 4000000 };
+            Check("light video is not heavy", !PreviewProxy.IsHeavy(light));
+            Check("1440p is heavy", PreviewProxy.IsHeavy(new MediaInfo { Width = 2560, Height = 1440, Fps = 30, Bytes = 1L << 20, BitRate = 1000000 }));
+            Check("60 fps is heavy", PreviewProxy.IsHeavy(new MediaInfo { Width = 1920, Height = 1080, Fps = 60, Bytes = 1L << 20, BitRate = 1000000 }));
+            Check("big file is heavy", PreviewProxy.IsHeavy(new MediaInfo { Width = 1280, Height = 720, Fps = 30, Bytes = 1200L * 1024 * 1024, BitRate = 1000000 }));
+            Check("high bitrate is heavy", PreviewProxy.IsHeavy(new MediaInfo { Width = 1280, Height = 720, Fps = 30, Bytes = 1L << 20, BitRate = 20000000 }));
+            Check("audio only is not heavy", !PreviewProxy.IsHeavy(new MediaInfo { Bytes = 900L * 1024 * 1024 }));
+            string copy = Path.Combine(dir, "copy.mp4"), big = Path.Combine(dir, "big.mp4");
+            var made = Proc.Run(ff.FFmpeg, new[] { "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=2560x1440:r=60:d=2", "-f", "lavfi", "-i", "sine=d=2", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", big }, 60000);
+            var seen = new List<double>();
+            var ctx = new JobContext { LowPriority = true };
+            ctx.Progress = (pct, label) => seen.Add(pct);
+            Check("preview copy is built", made.Code == 0 && PreviewProxy.Build(ff.FFmpeg, big, copy, 720, 2, ctx) && File.Exists(copy));
+            var probed = MediaInfo.Probe(ff.FFprobe, copy);
+            Check("preview copy is light", probed.Height == 720 && probed.Fps <= 30.5 && !PreviewProxy.IsHeavy(probed) && probed.HasAudio);
+            Check("preview copy reports progress", seen.Count > 0 && seen[seen.Count - 1] >= 99);
+        }
+        Check("thumbnail accurate", Thumbnails.Render(ff.FFmpeg, src, 3.3, slow, 320) && new FileInfo(slow).Length > 0);
             Check("thumbnail keyframes only", Thumbnails.Render(ff.FFmpeg, src, 3.3, quick, 320, true) && new FileInfo(quick).Length > 0);
             Check("thumbnail past the end falls back", Thumbnails.Render(ff.FFmpeg, src, 7.9, Path.Combine(dir, "end.jpg"), 160, true));
         }
@@ -100,6 +118,46 @@ static class CoreTests
         var ad = Run("adjust", new AdjustJob { Source = m, Speed = 2, Rotate = Turn.Right, Normalize = true }, "ad.mp4");
         Check("adjust", ad.Width == 720 && Math.Abs(ad.Duration - 4) < 0.3);
         Check("slow and mute", !Run("slow", new AdjustJob { Source = q, Speed = 0.25, Mute = true }, "sl.mp4").HasAudio);
+        string gaps = Path.Combine(dir, "gaps.mp4");
+        Proc.Run(ff.FFmpeg, new[] { "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=10", "-f", "lavfi", "-i", "sine=f=440:d=10",
+            "-af", "volume='if(between(t,3,7),0,1)':eval=frame", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-shortest", gaps });
+        var gapInfo = MediaInfo.Probe(ff.FFprobe, gaps);
+        var cut = Run("silence", new AdjustJob { Source = gapInfo, RemoveSilence = true }, "gaps_cut.mp4");
+        Check("remove silence shortens", cut.Duration > 5.5 && cut.Duration < 6.9 && cut.HasAudio && cut.Width == 640);
+        var cutFast = Run("silence fast", new AdjustJob { Source = gapInfo, RemoveSilence = true, Speed = 2, Denoise = true, Normalize = true, FadeOut = 0.5 }, "gaps_fast.mp4");
+        Check("remove silence with speed and filters", cutFast.Duration > 2.7 && cutFast.Duration < 3.6 && cutFast.HasAudio);
+        var cutMute = Run("silence mute", new AdjustJob { Source = gapInfo, RemoveSilence = true, Mute = true }, "gaps_mute.mp4");
+        Check("remove silence muted", !cutMute.HasAudio && cutMute.Duration > 5.5 && cutMute.Duration < 6.9);
+        try { new AdjustJob { Source = q, RemoveSilence = true, FFmpeg = ff.FFmpeg, Output = Path.Combine(dir, "nosound.mp4") }.Execute(new JobContext()); Check("silence needs audio", false); }
+        catch (UserError e) { Check("silence needs audio", e.Message == "err_no_audio"); }
+        Check("denoise adjust", Run("denoise", new AdjustJob { Source = m, Denoise = true }, "dn.mp4").HasAudio);
+        Check("denoise audio", Run("denoise audio", new AudioJob { Source = m, Denoise = true, Normalize = true, Format = AudioFormat.Flac }, "dn.flac").HasAudio);
+        {
+            var parsedSilence = Silence.Parse("[silencedetect @ 0x1] silence_start: 3.01\n[silencedetect @ 0x1] silence_end: 7.02 | silence_duration: 4.01\n[silencedetect @ 0x1] silence_start: 9.5\n", 10);
+            Check("silence parse", parsedSilence.Count == 2 && Math.Abs(parsedSilence[0][1] - 7.02) < 0.001 && Math.Abs(parsedSilence[1][1] - 10) < 0.001);
+            var kept = Silence.Keep(parsedSilence, 10);
+            Check("silence keep", kept.Count == 2 && kept[0][1] > 3 && kept[1][0] < 7.02 && kept[1][1] > 9.5);
+            var many = new List<double[]>();
+            for (int i = 0; i < 400; i++) many.Add(new[] { i * 2.0 + 1, i * 2.0 + 1.0 + 0.4 + (i % 7) * 0.1 });
+            Check("silence segments capped", Silence.Keep(many, 800).Count <= Silence.MaxSegments);
+            Check("silence graph", Silence.Graph(kept, new[] { "format=yuv420p" }, new string[0], true).Contains("concat=n=2:v=1:a=1"));
+        }
+        string frame = Path.Combine(dir, "frame.png"), frameJpg = Path.Combine(dir, "frame.jpg"), frameEnd = Path.Combine(dir, "end.png");
+        Frames.Save(ff.FFmpeg, src, 2.5, m.Duration, frame);
+        Frames.Save(ff.FFmpeg, src, 2.5, m.Duration, frameJpg);
+        Frames.Save(ff.FFmpeg, src, m.Duration, m.Duration, frameEnd);
+        Check("save frame png", File.Exists(frame) && new FileInfo(frame).Length > 1000);
+        Check("save frame jpg and end", File.Exists(frameJpg) && File.Exists(frameEnd));
+        {
+            string batch = Path.Combine(dir, "batch");
+            Directory.CreateDirectory(batch);
+            foreach (var n in new[] { "b.MP4", "a.mkv", "notes.txt", "c.mp3" }) File.WriteAllText(Path.Combine(batch, n), "x");
+            Directory.CreateDirectory(Path.Combine(batch, "sub"));
+            File.WriteAllText(Path.Combine(batch, "sub", "deep.mp4"), "x");
+            var folderFiles = Folders.Media(batch).Select(Path.GetFileName).ToArray();
+            Check("folder media list", string.Join(",", folderFiles) == "a.mkv,b.MP4,c.mp3");
+            Directory.Delete(batch, true);
+        }
         var mg = Run("merge", new MergeJob { Sources = new List<MediaInfo> { m, q } }, "mg.mp4");
         Check("merge", mg.Width == 1280 && Math.Abs(mg.Duration - 11) < 0.4 && mg.HasAudio);
 
